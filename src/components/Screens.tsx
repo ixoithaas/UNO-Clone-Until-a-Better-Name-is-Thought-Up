@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { COLORS, COLOR_HEX, type Color, type Game } from "../game/logic";
 import type { ScoreEntry } from "../game/storage";
 import { Card } from "./Card";
@@ -309,16 +309,11 @@ function colorWheelSlicePath(index: number) {
 
 export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
   const [idx, setIdx] = useState(0);
-  const idxRef = useRef(0);
-  idxRef.current = idx;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       let handled = true;
-      if (k === "arrowleft" || k === "arrowup") setIdx((i) => (i + COLORS.length - 1) % COLORS.length);
-      else if (k === "arrowright" || k === "arrowdown") setIdx((i) => (i + 1) % COLORS.length);
-      else if (k === "enter" || k === " ") onPick(COLORS[idxRef.current]);
-      else if (k >= "1" && k <= "9") onPick(COLORS[Number(k) - 1]);
+      if (k >= "1" && k <= "9") onPick(COLORS[Number(k) - 1]);
       else if (k === "0") onPick(COLORS[COLORS.length - 1]);
       else if (k === "r") onPick("red");
       else if (k === "y") onPick("yellow");
@@ -379,7 +374,6 @@ export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
             <small>KEY {idx === COLORS.length - 1 ? "0" : idx + 1}</small>
           </div>
         </div>
-        <div className="picker-wheel-hint">Hover or tap a slice · Arrow keys browse · Enter chooses</div>
       </div>
     </div>
   );
