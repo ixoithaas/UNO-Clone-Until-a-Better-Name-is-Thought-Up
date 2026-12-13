@@ -552,6 +552,117 @@ button {
   -webkit-text-stroke: 5px #14081f;
   paint-order: stroke fill;
 }
+.color-wheel-effect {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: wildWheelOverlay 1.75s ease-out both;
+}
+.color-wheel-halo {
+  position: absolute;
+  width: min(88vmin, 500px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--selected-color) 42%, transparent) 0%,
+    color-mix(in srgb, var(--selected-color) 20%, transparent) 38%,
+    transparent 70%
+  );
+  filter: blur(8px);
+  animation: wildWheelHalo 1.75s ease-out both;
+}
+.color-wheel-ripple {
+  position: absolute;
+  width: min(58vmin, 290px);
+  aspect-ratio: 1;
+  border: 3px solid color-mix(in srgb, var(--selected-color) 58%, #fff);
+  border-radius: 50%;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--selected-color) 75%, transparent);
+  animation: wildWheelRipple 1.25s ease-out both;
+}
+.color-wheel-stage {
+  position: relative;
+  width: min(58vmin, 290px);
+  aspect-ratio: 1;
+  animation: wildWheelBloom 1.75s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+.color-wheel {
+  position: absolute;
+  inset: 0;
+  border: 7px solid rgba(255, 255, 255, 0.96);
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.88) 0deg 1.15deg, transparent 1.15deg 36deg),
+    conic-gradient(
+      #e5312b 0 10%,
+      #f6c910 10% 20%,
+      #2fa62b 20% 30%,
+      #1664d6 30% 40%,
+      #644392 40% 50%,
+      #118C89 50% 60%,
+      #DD3C64 60% 70%,
+      #013E71 70% 80%,
+      #F17703 80% 90%,
+      #5F3A1B 90% 100%
+    );
+  box-shadow:
+    0 12px 0 rgba(0, 0, 0, 0.22),
+    0 18px 40px rgba(0, 0, 0, 0.35),
+    0 0 54px color-mix(in srgb, var(--selected-color) 52%, transparent);
+  animation: wildWheelSpin 1.4s cubic-bezier(0.12, 0.75, 0.18, 1) both;
+  will-change: transform;
+}
+.color-wheel-center {
+  position: absolute;
+  inset: 31%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #3e2a57, #14081f 72%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+  text-align: center;
+}
+.color-wheel-center span {
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(11px, 3.2vw, 18px);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px var(--selected-color), 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+.color-wheel-center small {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: clamp(6px, 1.7vw, 9px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.color-wheel-pointer {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-top: 24px solid #fff;
+  border-right: 11px solid transparent;
+  border-left: 11px solid transparent;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35));
+  animation: wildWheelPointer 1.4s ease-out both;
+}
 .confetti {
   position: absolute;
   inset: 0;
@@ -675,6 +786,86 @@ button {
 }
 
 /* ---------- keyframes ---------- */
+@keyframes wildWheelOverlay {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes wildWheelBloom {
+  0% {
+    transform: scale(0.16) translateY(28px);
+    opacity: 0;
+  }
+  12% {
+    transform: scale(1.06) translateY(0);
+    opacity: 1;
+  }
+  24% {
+    transform: scale(0.96);
+  }
+  36%,
+  78% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.14) translateY(-12px);
+    opacity: 0;
+  }
+}
+@keyframes wildWheelSpin {
+  from {
+    transform: rotate(0deg) scale(0.84);
+  }
+  72% {
+    transform: rotate(calc(var(--wheel-end) - 28deg)) scale(1.025);
+  }
+  to {
+    transform: rotate(var(--wheel-end)) scale(1);
+  }
+}
+@keyframes wildWheelRipple {
+  from {
+    transform: scale(0.72);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+@keyframes wildWheelHalo {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes wildWheelPointer {
+  0% {
+    transform: translateX(-50%) translateY(-10px) scale(0.65);
+  }
+  16% {
+    transform: translateX(-50%) translateY(0) scale(1.15);
+  }
+  28%,
+  100% {
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
 @keyframes dealIn {
   from {
     transform: translate3d(0, -42vh, 0) scale(0.5) rotate(-30deg);
@@ -907,7 +1098,18 @@ button {
   .drift,
   .logo,
   .opp.active,
-  .pile-wrap.needs {
+  .pile-wrap.needs,
+  .color-wheel-effect,
+  .color-wheel-stage,
+  .color-wheel-pointer {
     animation: none;
+  }
+  .color-wheel-halo,
+  .color-wheel-ripple {
+    display: none;
+  }
+  .color-wheel {
+    animation: none;
+    transform: rotate(var(--wheel-end));
   }
 }

@@ -27,7 +27,7 @@ type Screen = "menu" | "play" | "over";
 
 interface Fx {
   id: number;
-  kind: "burst" | "score" | "ghost" | "confetti";
+  kind: "burst" | "score" | "ghost" | "confetti" | "color-wheel";
   [k: string]: any;
 }
 interface Banner {
@@ -180,7 +180,7 @@ export default function GameApp() {
           break;
         }
         case "color":
-          showBanner(e.color.toUpperCase(), COLOR_HEX[e.color], "new colour");
+          addFx([{ kind: "color-wheel", color: e.color }], 1750);
           break;
         case "skip":
           if (lastKind === "skip") {
@@ -745,6 +745,35 @@ export default function GameApp() {
           {banner.sub && <div className="banner-sub">{banner.sub}</div>}
         </div>
       )}
+      {fx
+        .filter((f) => f.kind === "color-wheel")
+        .map((f) => {
+          const selectedIndex = COLORS.indexOf(f.color);
+          const sliceCenter = ((selectedIndex + 0.5) * 360) / COLORS.length;
+          const wheelEnd = 360 * 3 + 360 - sliceCenter;
+          return (
+            <div
+              key={f.id}
+              className="color-wheel-effect"
+              style={{
+                ["--selected-color" as any]: COLOR_HEX[f.color],
+                ["--wheel-end" as any]: `${wheelEnd}deg`,
+              }}
+              aria-hidden="true"
+            >
+              <div className="color-wheel-halo" />
+              <div className="color-wheel-ripple" />
+              <div className="color-wheel-stage">
+                <div className="color-wheel-pointer" />
+                <div className="color-wheel" />
+                <div className="color-wheel-center">
+                  <span>{f.color}</span>
+                  <small>NEW COLOUR</small>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       {fx
         .filter((f) => f.kind === "confetti")
         .map((f) => (
