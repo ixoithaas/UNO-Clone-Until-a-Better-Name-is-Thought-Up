@@ -61,8 +61,6 @@ export function ScoreTable({
   );
 }
 
-const COLOR_COLUMNS = 5;
-
 const bgCards = [
   { c: "red", k: "num", n: 7, l: "6%", d: "0s", s: 72 },
   { c: "yellow", k: "skip", n: 0, l: "18%", d: "-4s", s: 56 },
@@ -289,6 +287,26 @@ export function OverScreen({
   );
 }
 
+const COLOR_WHEEL_CENTER = 140;
+const COLOR_WHEEL_RADIUS = 134;
+const COLOR_WHEEL_STEP = 360 / COLORS.length;
+
+function colorWheelPoint(angle: number, radius: number) {
+  const radians = (angle * Math.PI) / 180;
+  return {
+    x: COLOR_WHEEL_CENTER + Math.cos(radians) * radius,
+    y: COLOR_WHEEL_CENTER + Math.sin(radians) * radius,
+  };
+}
+
+function colorWheelSlicePath(index: number) {
+  const start = -90 - COLOR_WHEEL_STEP / 2 + index * COLOR_WHEEL_STEP;
+  const end = start + COLOR_WHEEL_STEP;
+  const first = colorWheelPoint(start, COLOR_WHEEL_RADIUS);
+  const last = colorWheelPoint(end, COLOR_WHEEL_RADIUS);
+  return `M ${COLOR_WHEEL_CENTER} ${COLOR_WHEEL_CENTER} L ${first.x.toFixed(2)} ${first.y.toFixed(2)} A ${COLOR_WHEEL_RADIUS} ${COLOR_WHEEL_RADIUS} 0 0 1 ${last.x.toFixed(2)} ${last.y.toFixed(2)} Z`;
+}
+
 export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; onCancel: () => void }) {
   const [idx, setIdx] = useState(0);
   const idxRef = useRef(0);
@@ -297,12 +315,8 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
     const h = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       let handled = true;
-      if (k === "arrowleft")
-        setIdx((i) => Math.floor(i / COLOR_COLUMNS) * COLOR_COLUMNS + ((i % COLOR_COLUMNS + COLOR_COLUMNS - 1) % COLOR_COLUMNS));
-      else if (k === "arrowright")
-        setIdx((i) => Math.floor(i / COLOR_COLUMNS) * COLOR_COLUMNS + ((i % COLOR_COLUMNS + 1) % COLOR_COLUMNS));
-      else if (k === "arrowup") setIdx((i) => (i + COLORS.length - COLOR_COLUMNS) % COLORS.length);
-      else if (k === "arrowdown") setIdx((i) => (i + COLOR_COLUMNS) % COLORS.length);
+      if (k === "arrowleft" || k === "arrowup") setIdx((i) => (i + COLORS.length - 1) % COLORS.length);
+      else if (k === "arrowright" || k === "arrowdown") setIdx((i) => (i + 1) % COLORS.length);
       else if (k === "enter" || k === " ") onPick(COLORS[idxRef.current]);
       else if (k === "escape") onCancel();
       else if (k >= "1" && k <= "9") onPick(COLORS[Number(k) - 1]);
@@ -322,29 +336,53 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
   }, [onPick, onCancel]);
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4" onClick={onCancel}>
-      <div className="pop-in w-full max-w-[420px] text-center" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 font-display text-3xl tracking-wide text-white drop-shadow">CHOOSE A COLOUR</div>
-        <div className="grid grid-cols-5 gap-x-2 gap-y-4">
-          {COLORS.map((c, i) => (
-            <div key={c} className="min-w-0 text-center">
-              <button
-                onMouseEnter={() => setIdx(i)}
-                onClick={() => onPick(c)}
-                className={`picker-btn ${i === idx ? "on" : ""}`}
-                style={{ background: COLOR_HEX[c] }}
-                aria-label={`Choose ${c} colour, key ${i === COLORS.length - 1 ? "0" : i + 1}`}
-                title={`${c} (${i === COLORS.length - 1 ? "0" : i + 1})`}
-              >
-                <span className={`text-lg font-black ${c === "yellow" || c === "orange" ? "text-black/80" : "text-white"}`}>
-                  {i === COLORS.length - 1 ? "0" : i + 1}
-                </span>
-              </button>
-              <span className="mt-1 block truncate text-[10px] font-extrabold uppercase tracking-wide text-white/75">{c}</span>
-            </div>
-          ))}
+    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4" onClick={onCancel}>
+      <div className="pop-in my-auto w-full max-w-[420px] text-center" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-1 font-display text-2xl tracking-wide text-white drop-shadow sm:text-3xl">CHOOSE A COLOUR</div>
+        <div className="picker-wheel-stage">
+          <svg className="picker-wheel-disc" viewBox="0 0 280 280" role="group" aria-label="Choose a colour">
+            {COLORS.map((c, i) => {
+              const label = colorWheelPoint(-90 + i * COLOR_WHEEL_STEP, 91);
+              const light = c === "yellow" || c === "orange";
+              const key = i === COLORS.length - 1 ? "0" : String(i + 1);
+              return (
+                <g key={c}>
+                  <path
+                    className={`picker-wheel-slice ${i === idx ? "active" : ""}`}
+                    d={colorWheelSlicePath(i)}
+                    fill={COLOR_HEX[c]}
+                    stroke={i === idx ? "#fff" : "rgba(255,255,255,.78)"}
+                    strokeWidth={i === idx ? 5 : 2}
+                    strokeLinejoin="round"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Choose ${c} colour, key ${key}`}
+                    aria-pressed={i === idx}
+                    onMouseEnter={() => setIdx(i)}
+                    onFocus={() => setIdx(i)}
+                    onClick={() => onPick(c)}
+                  />
+                  <text
+                    className="picker-wheel-label"
+                    x={label.x}
+                    y={label.y}
+                    fill={light ? "#1b1025" : "#fff"}
+                    stroke={light ? "rgba(255,255,255,.5)" : "rgba(0,0,0,.45)"}
+                  >
+                    {c.toUpperCase()}
+                  </text>
+                </g>
+              );
+            })}
+            <circle className="picker-wheel-rim" cx="140" cy="140" r="137" />
+          </svg>
+          <div className="picker-wheel-hub" aria-live="polite">
+            <span>{COLORS[idx]}</span>
+            <small>KEY {idx === COLORS.length - 1 ? "0" : idx + 1}</small>
+          </div>
         </div>
-        <button className="mt-4 text-sm font-semibold text-white/60 underline" onClick={onCancel}>
+        <div className="picker-wheel-hint">Hover or tap a slice · Arrow keys browse · Enter chooses</div>
+        <button className="mt-2 text-sm font-semibold text-white/60 underline" onClick={onCancel}>
           Cancel (Esc)
         </button>
       </div>
