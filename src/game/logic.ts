@@ -1,5 +1,5 @@
-export type Color = "red" | "yellow" | "green" | "blue";
-export const COLORS: Color[] = ["red", "yellow", "green", "blue"];
+export type Color = "red" | "yellow" | "green" | "blue" | "purple" | "teal" | "pink" | "navy" | "orange" | "brown";
+export const COLORS: Color[] = ["red", "yellow", "green", "blue", "purple", "teal", "pink", "navy", "orange", "brown"];
 export type Kind = "num" | "skip" | "rev" | "d2" | "wild" | "w4";
 
 export interface Card {
@@ -88,7 +88,19 @@ export function cardPoints(c: Card): number {
   return 20;
 }
 
-const colorOrder: Record<string, number> = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
+const colorOrder: Record<Color | "wild", number> = {
+  red: 0,
+  yellow: 1,
+  green: 2,
+  blue: 3,
+  purple: 4,
+  teal: 5,
+  pink: 6,
+  navy: 7,
+  orange: 8,
+  brown: 9,
+  wild: 10,
+};
 const kindOrder: Record<Kind, number> = { num: 0, skip: 1, rev: 2, d2: 3, wild: 4, w4: 5 };
 export function sortHand(h: Card[]): Card[] {
   return h
@@ -273,7 +285,7 @@ export function playCard(g0: Game, who: number, cardId: number, chosen?: Color):
 }
 
 export function chooseColor(hand: Card[]): Color {
-  const counts: Record<Color, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
+  const counts = Object.fromEntries(COLORS.map((color) => [color, 0])) as Record<Color, number>;
   for (const c of hand) if (c.color !== "wild") counts[c.color]++;
   let best: Color[] = [];
   let max = -1;
@@ -322,4 +334,10 @@ export const COLOR_HEX: Record<Color, string> = {
   yellow: "#f6c910",
   green: "#2fa62b",
   blue: "#1664d6",
+  purple: "#644392",
+  teal: "#118C89",
+  pink: "#DD3C64",
+  navy: "#013E71",
+  orange: "#F17703",
+  brown: "#5F3A1B",
 };

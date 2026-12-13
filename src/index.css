@@ -104,6 +104,24 @@ button {
 .c-blue {
   --cc: #1664d6;
 }
+.c-purple {
+  --cc: #644392;
+}
+.c-teal {
+  --cc: #118C89;
+}
+.c-pink {
+  --cc: #DD3C64;
+}
+.c-navy {
+  --cc: #013E71;
+}
+.c-orange {
+  --cc: #F17703;
+}
+.c-brown {
+  --cc: #5F3A1B;
+}
 .c-wild {
   --cc: #151515;
 }
@@ -119,7 +137,18 @@ button {
   transform: rotate(32deg);
 }
 .is-wild .oval {
-  background: conic-gradient(#e5312b 0 25%, #1664d6 0 50%, #2fa62b 0 75%, #f6c910 0 100%);
+  background: conic-gradient(
+    #e5312b 0 10%,
+    #f6c910 10% 20%,
+    #2fa62b 20% 30%,
+    #1664d6 30% 40%,
+    #644392 40% 50%,
+    #118C89 50% 60%,
+    #DD3C64 60% 70%,
+    #013E71 70% 80%,
+    #F17703 80% 90%,
+    #5F3A1B 90% 100%
+  );
   box-shadow: 0 0 0 0.02em #fff;
   width: 0.7em;
   height: 1.1em;
@@ -540,9 +569,14 @@ button {
   animation: popIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .picker-btn {
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 68px;
+  aspect-ratio: 1;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 16px;
   border: 4px solid #fff;
   box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4);
   transition: transform 0.12s;
