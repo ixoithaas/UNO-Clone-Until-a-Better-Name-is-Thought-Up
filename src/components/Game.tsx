@@ -164,7 +164,7 @@ export default function GameApp() {
             return {
               dx: Math.cos(a) * d,
               dy: Math.sin(a) * d,
-              c: col ?? COLOR_HEX[COLORS[i % 4]],
+              c: col ?? COLOR_HEX[COLORS[i % COLORS.length]],
               s: rnd(5, 10),
               r: rnd(0, 360),
             };
@@ -231,7 +231,7 @@ export default function GameApp() {
                     l: rnd(0, 100),
                     d: rnd(0, 0.9),
                     t: rnd(2.2, 4),
-                    c: COLOR_HEX[COLORS[Math.floor(rnd(0, 4))]],
+                    c: COLOR_HEX[COLORS[Math.floor(rnd(0, COLORS.length))]],
                     x: rnd(-120, 120),
                     r: rnd(360, 1080),
                     w: rnd(6, 12),

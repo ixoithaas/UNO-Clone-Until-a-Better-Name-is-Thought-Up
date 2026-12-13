@@ -61,15 +61,20 @@ export function ScoreTable({
   );
 }
 
+const COLOR_COLUMNS = 5;
+
 const bgCards = [
   { c: "red", k: "num", n: 7, l: "6%", d: "0s", s: 72 },
   { c: "yellow", k: "skip", n: 0, l: "18%", d: "-4s", s: 56 },
   { c: "blue", k: "d2", n: 0, l: "80%", d: "-2s", s: 80 },
   { c: "green", k: "rev", n: 0, l: "90%", d: "-7s", s: 52 },
   { c: "wild", k: "w4", n: 0, l: "70%", d: "-5s", s: 64 },
-  { c: "red", k: "num", n: 9, l: "34%", d: "-9s", s: 48 },
-  { c: "blue", k: "num", n: 3, l: "52%", d: "-11s", s: 58 },
-  { c: "yellow", k: "num", n: 5, l: "62%", d: "-1s", s: 44 },
+  { c: "purple", k: "num", n: 9, l: "34%", d: "-9s", s: 48 },
+  { c: "teal", k: "skip", n: 0, l: "52%", d: "-11s", s: 58 },
+  { c: "pink", k: "num", n: 5, l: "62%", d: "-1s", s: 44 },
+  { c: "navy", k: "rev", n: 0, l: "26%", d: "-12s", s: 64 },
+  { c: "orange", k: "d2", n: 0, l: "42%", d: "-6s", s: 60 },
+  { c: "brown", k: "num", n: 2, l: "95%", d: "-8s", s: 50 },
 ] as const;
 
 export function StartScreen({
@@ -161,9 +166,9 @@ export function Controls() {
       </span>
       <span>Draw / pass</span>
       <span>
-        <span className={k}>1-4</span>
+        <span className={k}>1–9</span> <span className={k}>0</span>
       </span>
-      <span>Pick wild colour</span>
+      <span>Pick a wild colour (0 = tenth)</span>
       <span>
         <span className={k}>Esc</span> <span className={k}>P</span>
       </span>
@@ -292,11 +297,16 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
     const h = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       let handled = true;
-      if (k === "arrowleft" || k === "arrowup") setIdx((i) => (i + 3) % 4);
-      else if (k === "arrowright" || k === "arrowdown") setIdx((i) => (i + 1) % 4);
+      if (k === "arrowleft")
+        setIdx((i) => Math.floor(i / COLOR_COLUMNS) * COLOR_COLUMNS + ((i % COLOR_COLUMNS + COLOR_COLUMNS - 1) % COLOR_COLUMNS));
+      else if (k === "arrowright")
+        setIdx((i) => Math.floor(i / COLOR_COLUMNS) * COLOR_COLUMNS + ((i % COLOR_COLUMNS + 1) % COLOR_COLUMNS));
+      else if (k === "arrowup") setIdx((i) => (i + COLORS.length - COLOR_COLUMNS) % COLORS.length);
+      else if (k === "arrowdown") setIdx((i) => (i + COLOR_COLUMNS) % COLORS.length);
       else if (k === "enter" || k === " ") onPick(COLORS[idxRef.current]);
       else if (k === "escape") onCancel();
-      else if (k >= "1" && k <= "4") onPick(COLORS[+k - 1]);
+      else if (k >= "1" && k <= "9") onPick(COLORS[Number(k) - 1]);
+      else if (k === "0") onPick(COLORS[COLORS.length - 1]);
       else if (k === "r") onPick("red");
       else if (k === "y") onPick("yellow");
       else if (k === "g") onPick("green");
@@ -313,20 +323,25 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4" onClick={onCancel}>
-      <div className="pop-in text-center" onClick={(e) => e.stopPropagation()}>
+      <div className="pop-in w-full max-w-[420px] text-center" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 font-display text-3xl tracking-wide text-white drop-shadow">CHOOSE A COLOUR</div>
-        <div className="flex justify-center gap-3">
+        <div className="grid grid-cols-5 gap-x-2 gap-y-4">
           {COLORS.map((c, i) => (
-            <button
-              key={c}
-              onMouseEnter={() => setIdx(i)}
-              onClick={() => onPick(c)}
-              className={`picker-btn ${i === idx ? "on" : ""}`}
-              style={{ background: COLOR_HEX[c] }}
-              aria-label={c}
-            >
-              <span className="text-lg font-black text-white/90">{i + 1}</span>
-            </button>
+            <div key={c} className="min-w-0 text-center">
+              <button
+                onMouseEnter={() => setIdx(i)}
+                onClick={() => onPick(c)}
+                className={`picker-btn ${i === idx ? "on" : ""}`}
+                style={{ background: COLOR_HEX[c] }}
+                aria-label={`Choose ${c} colour, key ${i === COLORS.length - 1 ? "0" : i + 1}`}
+                title={`${c} (${i === COLORS.length - 1 ? "0" : i + 1})`}
+              >
+                <span className={`text-lg font-black ${c === "yellow" || c === "orange" ? "text-black/80" : "text-white"}`}>
+                  {i === COLORS.length - 1 ? "0" : i + 1}
+                </span>
+              </button>
+              <span className="mt-1 block truncate text-[10px] font-extrabold uppercase tracking-wide text-white/75">{c}</span>
+            </div>
           ))}
         </div>
         <button className="mt-4 text-sm font-semibold text-white/60 underline" onClick={onCancel}>
