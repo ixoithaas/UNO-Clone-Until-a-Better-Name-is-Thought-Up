@@ -679,22 +679,87 @@ button {
 .pop-in {
   animation: popIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
-.picker-btn {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  max-width: 68px;
+.picker-wheel-stage {
+  position: relative;
+  width: min(74vw, 54vmin, 340px);
   aspect-ratio: 1;
-  height: auto;
   margin-inline: auto;
-  border-radius: 16px;
-  border: 4px solid #fff;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4);
-  transition: transform 0.12s;
 }
-.picker-btn.on {
-  transform: translateY(-6px) scale(1.14);
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35), 0 12px 20px rgba(0, 0, 0, 0.45);
+.picker-wheel-disc {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+  animation: pickerWheelIn 0.9s cubic-bezier(0.14, 0.82, 0.22, 1) both;
+}
+.picker-wheel-slice {
+  cursor: pointer;
+  outline: none;
+  transition: filter 0.16s ease;
+}
+.picker-wheel-slice:hover,
+.picker-wheel-slice.active {
+  filter: brightness(1.12) drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+}
+.picker-wheel-slice:focus-visible {
+  stroke: #fff;
+  stroke-width: 7px;
+}
+.picker-wheel-label {
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  stroke-width: 1.5px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.picker-wheel-rim {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.96);
+  stroke-width: 4px;
+  pointer-events: none;
+}
+.picker-wheel-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: 32%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #392553, #12081f 74%);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+.picker-wheel-hub span {
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(10px, 2.6vw, 14px);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.picker-wheel-hub small {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: clamp(7px, 1.7vw, 9px);
+  font-weight: 800;
+  line-height: 1;
+}
+.picker-wheel-hint {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 11px;
+  font-weight: 700;
 }
 .row-new {
   background: rgba(246, 201, 16, 0.14);
@@ -786,6 +851,23 @@ button {
 }
 
 /* ---------- keyframes ---------- */
+@keyframes pickerWheelIn {
+  from {
+    transform: rotate(-540deg) scale(0.58);
+    opacity: 0;
+  }
+  68% {
+    transform: rotate(14deg) scale(1.04);
+    opacity: 1;
+  }
+  84% {
+    transform: rotate(-5deg) scale(0.99);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
 @keyframes wildWheelOverlay {
   0% {
     opacity: 0;
@@ -1101,7 +1183,8 @@ button {
   .pile-wrap.needs,
   .color-wheel-effect,
   .color-wheel-stage,
-  .color-wheel-pointer {
+  .color-wheel-pointer,
+  .picker-wheel-disc {
     animation: none;
   }
   .color-wheel-halo,
@@ -1111,5 +1194,8 @@ button {
   .color-wheel {
     animation: none;
     transform: rotate(var(--wheel-end));
+  }
+  .picker-wheel-slice {
+    transition: none;
   }
 }
