@@ -1,0 +1,325 @@
+export type Color = "red" | "yellow" | "green" | "blue";
+export const COLORS: Color[] = ["red", "yellow", "green", "blue"];
+export type Kind = "num" | "skip" | "rev" | "d2" | "wild" | "w4";
+
+export interface Card {
+  id: number;
+  color: Color | "wild";
+  kind: Kind;
+  n: number;
+}
+
+export type GEvent =
+  | { t: "play"; by: number; card: Card; pts: number; combo: number; quick: boolean }
+  | { t: "draw"; who: number; count: number; forced: boolean }
+  | { t: "skip"; who: number }
+  | { t: "reverse" }
+  | { t: "color"; color: Color }
+  | { t: "uno"; by: number }
+  | { t: "pass"; by: number }
+  | { t: "reshuffle" }
+  | { t: "win"; by: number; bonus: number };
+
+export interface Game {
+  hands: Card[][];
+  draw: Card[];
+  discard: Card[];
+  cur: number;
+  dir: 1 | -1;
+  color: Color;
+  drew: boolean;
+  drewId: number | null;
+  score: number;
+  combo: number;
+  bestCombo: number;
+  played: number;
+  turns: number;
+  turnStart: number;
+  lastBy: number;
+  winner: number | null;
+  bonus: number;
+  tick: number;
+  events: GEvent[];
+}
+
+export const PLAYER_NAMES = ["You", "Mia", "Rex", "Zoe"];
+
+let uid = 1;
+
+function shuffle<T>(a: T[]): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildDeck(): Card[] {
+  const d: Card[] = [];
+  const add = (color: Color | "wild", kind: Kind, n = 0) => d.push({ id: uid++, color, kind, n });
+  for (const c of COLORS) {
+    add(c, "num", 0);
+    for (let n = 1; n <= 9; n++) {
+      add(c, "num", n);
+      add(c, "num", n);
+    }
+    for (const k of ["skip", "rev", "d2"] as Kind[]) {
+      add(c, k);
+      add(c, k);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    add("wild", "wild");
+    add("wild", "w4");
+  }
+  return shuffle(d);
+}
+
+export function canPlay(card: Card, top: Card, color: Color): boolean {
+  if (card.color === "wild") return true;
+  if (card.color === color) return true;
+  if (card.kind === top.kind && (card.kind !== "num" || card.n === top.n)) return true;
+  return false;
+}
+
+export function cardPoints(c: Card): number {
+  if (c.kind === "num") return c.n;
+  if (c.kind === "wild" || c.kind === "w4") return 50;
+  return 20;
+}
+
+const colorOrder: Record<string, number> = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
+const kindOrder: Record<Kind, number> = { num: 0, skip: 1, rev: 2, d2: 3, wild: 4, w4: 5 };
+export function sortHand(h: Card[]): Card[] {
+  return h
+    .slice()
+    .sort(
+      (a, b) =>
+        colorOrder[a.color] - colorOrder[b.color] || kindOrder[a.kind] - kindOrder[b.kind] || a.n - b.n || a.id - b.id
+    );
+}
+
+export function topCard(g: Game): Card {
+  return g.discard[g.discard.length - 1];
+}
+
+export function playableIds(g: Game, who = 0): Set<number> {
+  const top = topCard(g);
+  return new Set(g.hands[who].filter((c) => canPlay(c, top, g.color)).map((c) => c.id));
+}
+
+export function newGame(): Game {
+  for (;;) {
+    const deck = buildDeck();
+    const hands: Card[][] = [[], [], [], []];
+    for (let i = 0; i < 7; i++) for (let p = 0; p < 4; p++) hands[p].push(deck.pop()!);
+    let si = deck.findIndex((c) => c.kind === "num");
+    const start = deck.splice(si, 1)[0];
+    const top = start;
+    // Make sure the human has a lively opening hand.
+    const playable = hands[0].filter((c) => canPlay(c, top, start.color as Color)).length;
+    if (playable < 2 || playable > 5) continue;
+    return {
+      hands,
+      draw: deck,
+      discard: [start],
+      cur: 0,
+      dir: 1,
+      color: start.color as Color,
+      drew: false,
+      drewId: null,
+      score: 0,
+      combo: 0,
+      bestCombo: 0,
+      played: 0,
+      turns: 0,
+      turnStart: Date.now(),
+      lastBy: -1,
+      winner: null,
+      bonus: 0,
+      tick: 0,
+      events: [],
+    };
+  }
+}
+
+function clone(g: Game): Game {
+  return {
+    ...g,
+    hands: g.hands.map((h) => h.slice()),
+    draw: g.draw.slice(),
+    discard: g.discard.slice(),
+    events: [],
+    tick: g.tick + 1,
+  };
+}
+
+function nextIdx(g: Game, from: number, steps = 1): number {
+  return (((from + g.dir * steps) % 4) + 4) % 4;
+}
+
+function drawCards(g: Game, who: number, n: number, forced: boolean): Card | null {
+  let last: Card | null = null;
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    if (g.draw.length === 0) {
+      if (g.discard.length <= 1) break;
+      const top = g.discard.pop()!;
+      g.draw = shuffle(g.discard);
+      g.discard = [top];
+      g.events.push({ t: "reshuffle" });
+    }
+    const c = g.draw.pop()!;
+    g.hands[who].push(c);
+    last = c;
+    count++;
+  }
+  if (count) g.events.push({ t: "draw", who, count, forced });
+  return last;
+}
+
+export function drawTurn(g0: Game, who: number): Game {
+  const g = clone(g0);
+  const c = drawCards(g, who, 1, false);
+  g.drew = true;
+  g.drewId = c ? c.id : null;
+  if (who === 0) g.combo = 0;
+  return g;
+}
+
+export function passTurn(g0: Game, who: number): Game {
+  const g = clone(g0);
+  g.events.push({ t: "pass", by: who });
+  g.drew = false;
+  g.drewId = null;
+  g.cur = nextIdx(g, who);
+  g.turns++;
+  g.turnStart = Date.now();
+  return g;
+}
+
+export function playCard(g0: Game, who: number, cardId: number, chosen?: Color): Game {
+  const g = clone(g0);
+  const hand = g.hands[who];
+  const i = hand.findIndex((c) => c.id === cardId);
+  if (i < 0) return g0;
+  const card = hand.splice(i, 1)[0];
+  g.discard.push(card);
+  g.lastBy = who;
+  g.drew = false;
+  g.drewId = null;
+  g.turns++;
+
+  if (card.color === "wild") {
+    g.color = chosen ?? chooseColor(hand);
+    g.events.push({ t: "color", color: g.color });
+  } else {
+    g.color = card.color;
+  }
+
+  let pts = 0;
+  let quick = false;
+  if (who === 0) {
+    g.combo++;
+    g.bestCombo = Math.max(g.bestCombo, g.combo);
+    g.played++;
+    const base = 10 + cardPoints(card);
+    const mult = 1 + 0.25 * Math.min(g.combo - 1, 8);
+    quick = Date.now() - g.turnStart < 2500;
+    pts = Math.round(base * mult) + (quick ? 15 : 0);
+    g.score += pts;
+  }
+  g.events.push({ t: "play", by: who, card, pts, combo: g.combo, quick });
+
+  if (hand.length === 0) {
+    g.winner = who;
+    let bonus = 0;
+    if (who === 0) {
+      bonus = 100 + g.hands.reduce((s, h) => s + h.reduce((a, c) => a + cardPoints(c), 0), 0);
+      g.score += bonus;
+    }
+    g.bonus = bonus;
+    g.events.push({ t: "win", by: who, bonus });
+    return g;
+  }
+  if (hand.length === 1) g.events.push({ t: "uno", by: who });
+
+  const n = nextIdx(g, who);
+  switch (card.kind) {
+    case "skip":
+      g.events.push({ t: "skip", who: n });
+      g.cur = nextIdx(g, who, 2);
+      break;
+    case "rev":
+      g.dir = (g.dir * -1) as 1 | -1;
+      g.events.push({ t: "reverse" });
+      g.cur = nextIdx(g, who);
+      break;
+    case "d2":
+      drawCards(g, n, 2, true);
+      g.events.push({ t: "skip", who: n });
+      g.cur = nextIdx(g, who, 2);
+      break;
+    case "w4":
+      drawCards(g, n, 4, true);
+      g.events.push({ t: "skip", who: n });
+      g.cur = nextIdx(g, who, 2);
+      break;
+    default:
+      g.cur = n;
+  }
+  g.turnStart = Date.now();
+  return g;
+}
+
+export function chooseColor(hand: Card[]): Color {
+  const counts: Record<Color, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
+  for (const c of hand) if (c.color !== "wild") counts[c.color]++;
+  let best: Color[] = [];
+  let max = -1;
+  for (const c of COLORS) {
+    if (counts[c] > max) {
+      max = counts[c];
+      best = [c];
+    } else if (counts[c] === max) best.push(c);
+  }
+  return best[Math.floor(Math.random() * best.length)];
+}
+
+export function aiStep(g: Game): Game {
+  const who = g.cur;
+  const hand = g.hands[who];
+  const top = topCard(g);
+  const playable = hand.filter((c) => canPlay(c, top, g.color));
+  if (playable.length === 0) {
+    return g.drew ? passTurn(g, who) : drawTurn(g, who);
+  }
+  const nxt = nextIdx(g, who);
+  const threat = g.hands[nxt].length <= 2 ? 1 : 0;
+  const colorCount: Record<string, number> = {};
+  for (const c of hand) colorCount[c.color] = (colorCount[c.color] || 0) + 1;
+  let best = playable[0];
+  let bestScore = -1e9;
+  for (const c of playable) {
+    let s = Math.random() * 6;
+    if (c.kind === "wild" || c.kind === "w4") s += hand.length <= 3 || playable.length === 1 ? 5 : -18;
+    else s += (colorCount[c.color] || 0) * 1.5;
+    if (c.kind === "num") s += c.n * 0.6;
+    else if (c.kind !== "wild") s += 6;
+    if (threat && (c.kind === "d2" || c.kind === "skip" || c.kind === "w4")) s += 40;
+    if (c.kind === "w4" && !threat) s -= 6;
+    if (s > bestScore) {
+      bestScore = s;
+      best = c;
+    }
+  }
+  const rest = hand.filter((c) => c.id !== best.id);
+  return playCard(g, who, best.id, best.color === "wild" ? chooseColor(rest) : undefined);
+}
+
+export const COLOR_HEX: Record<Color, string> = {
+  red: "#e5312b",
+  yellow: "#f6c910",
+  green: "#2fa62b",
+  blue: "#1664d6",
+};

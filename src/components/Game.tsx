@@ -1,0 +1,825 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  COLORS,
+  COLOR_HEX,
+  PLAYER_NAMES,
+  aiStep,
+  canPlay,
+  drawTurn,
+  newGame,
+  passTurn,
+  playCard,
+  playableIds,
+  sortHand,
+  topCard,
+  type Card as CardT,
+  type Color,
+  type Game,
+  type GEvent,
+} from "../game/logic";
+import { addScore, clearScores, getMuted, getName, loadScores, setMutedStore, setName as storeName, type ScoreEntry } from "../game/storage";
+import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
+import { Card, CardBack } from "./Card";
+import { Hand } from "./Hand";
+import { ColorPicker, OverScreen, PauseScreen, StartScreen } from "./Screens";
+
+type Screen = "menu" | "play" | "over";
+
+interface Fx {
+  id: number;
+  kind: "burst" | "score" | "ghost" | "confetti";
+  [k: string]: any;
+}
+interface Banner {
+  id: number;
+  text: string;
+  sub?: string;
+  color: string;
+}
+
+const AVATARS = ["🙂", "🦊", "🤖", "🐙"];
+const AV_COLORS = ["#f6c910", "#e5312b", "#1664d6", "#2fa62b"];
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+function Score({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef(0);
+  const first = useRef(true);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now();
+    const from = shown.current;
+    const el = ref.current;
+    if (el && !first.current) {
+      el.classList.remove("bump");
+      void el.offsetWidth;
+      el.classList.add("bump");
+    }
+    first.current = false;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / 550);
+      const v = Math.round(from + (value - from) * (1 - Math.pow(1 - p, 3)));
+      shown.current = v;
+      if (ref.current) ref.current.textContent = v.toLocaleString();
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return (
+    <span ref={ref} className="inline-block tabular-nums">
+      0
+    </span>
+  );
+}
+
+export default function GameApp() {
+  const [screen, setScreen] = useState<Screen>("menu");
+  const [paused, setPaused] = useState(false);
+  const [g, setG] = useState<Game>(() => newGame());
+  const [name, setNameState] = useState(() => getName());
+  const [muted, setMutedState] = useState(() => getMuted());
+  const [scores, setScores] = useState<ScoreEntry[]>(() => loadScores());
+  const [result, setResult] = useState<{ id: string; rank: number }>({ id: "", rank: 0 });
+  const [matchId, setMatchId] = useState(0);
+  const [sel, setSel] = useState(-1);
+  const [picker, setPicker] = useState<CardT | null>(null);
+  const [shake, setShake] = useState<{ id: number; n: number } | null>(null);
+  const [fx, setFx] = useState<Fx[]>([]);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [armed, setArmed] = useState(false);
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+  const gRef = useRef(g);
+  gRef.current = g;
+  const fxId = useRef(1);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mode = useRef<"kbd" | "touch" | "mouse">("mouse");
+  const prevCur = useRef(0);
+
+  /* ---------- sizing ---------- */
+  useEffect(() => {
+    let raf = 0;
+    const f = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setSize({ w: window.innerWidth, h: window.innerHeight }));
+    };
+    window.addEventListener("resize", f);
+    window.addEventListener("orientationchange", f);
+    return () => {
+      window.removeEventListener("resize", f);
+      window.removeEventListener("orientationchange", f);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  const small = size.w < 640;
+  const cw = Math.round(clamp(Math.min(size.h * 0.125, small ? size.w * 0.17 : 120), 44, 104));
+  const tw = Math.round(clamp(cw * 1.2, 46, 120));
+
+  /* ---------- helpers ---------- */
+  useEffect(() => {
+    audioMuted(muted);
+    setMutedStore(muted);
+  }, [muted]);
+
+  const commit = useCallback((n: Game) => {
+    gRef.current = n;
+    setG(n);
+  }, []);
+
+  const addFx = useCallback((items: Omit<Fx, "id">[], ttl: number) => {
+    const withIds = items.map((i) => ({ ...i, id: fxId.current++ })) as Fx[];
+    setFx((f) => [...f, ...withIds]);
+    const ids = new Set(withIds.map((i) => i.id));
+    window.setTimeout(() => setFx((f) => f.filter((x) => !ids.has(x.id))), ttl);
+  }, []);
+
+  const showBanner = useCallback((text: string, color = "#f6c910", sub?: string) => {
+    setBanner({ id: fxId.current++, text, color, sub });
+  }, []);
+
+  const kick = useCallback(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    el.classList.remove("kick");
+    void el.offsetWidth;
+    el.classList.add("kick");
+  }, []);
+
+  /* ---------- game event feedback ---------- */
+  useEffect(() => {
+    const evs: GEvent[] = g.events;
+    if (screen === "menu") return;
+    let lastKind = "";
+    for (const e of evs) {
+      switch (e.t) {
+        case "play": {
+          lastKind = e.card.kind;
+          const col = e.card.color === "wild" ? null : COLOR_HEX[e.card.color];
+          const parts = Array.from({ length: 16 }, (_, i) => {
+            const a = (i / 16) * Math.PI * 2 + rnd(-0.2, 0.2);
+            const d = rnd(40, 90) * (cw / 70 + 0.3);
+            return {
+              dx: Math.cos(a) * d,
+              dy: Math.sin(a) * d,
+              c: col ?? COLOR_HEX[COLORS[i % 4]],
+              s: rnd(5, 10),
+              r: rnd(0, 360),
+            };
+          });
+          addFx([{ kind: "burst", parts }], 750);
+          if (e.by === 0) {
+            sfx.play(e.combo);
+            buzz(10);
+            const txt = `+${e.pts}`;
+            addFx([{ kind: "score", text: txt, sub: e.combo >= 2 ? `COMBO ×${e.combo}` : e.quick ? "QUICK!" : "" }], 1000);
+          } else sfx.oppPlay();
+          if (e.card.kind === "wild" || e.card.kind === "w4") sfx.wild();
+          break;
+        }
+        case "color":
+          showBanner(e.color.toUpperCase(), COLOR_HEX[e.color], "new colour");
+          break;
+        case "skip":
+          if (lastKind === "skip") {
+            sfx.skip();
+            showBanner("SKIP!", "#f6c910", `${PLAYER_NAMES[e.who]} loses a turn`);
+            if (e.who === 0) buzz([30, 40, 30]);
+          }
+          break;
+        case "reverse":
+          sfx.reverse();
+          showBanner("REVERSE!", "#1664d6");
+          break;
+        case "draw":
+          if (e.forced) {
+            sfx.heavy();
+            showBanner(`+${e.count}`, "#e5312b", `${PLAYER_NAMES[e.who]} draw${e.who === 0 ? "" : "s"} ${e.count}`);
+            if (e.who === 0) {
+              kick();
+              buzz([60, 30, 60]);
+            }
+          } else sfx.draw();
+          if (e.who !== 0) {
+            const dx = (e.who - 2) * (size.w / 3) + tw * 0.5 + 14;
+            const dy = -size.h * 0.3;
+            addFx(
+              Array.from({ length: Math.min(e.count, 4) }, (_, i) => ({ kind: "ghost", dx, dy, delay: i * 90 })),
+              900
+            );
+          }
+          break;
+        case "uno":
+          sfx.uno();
+          showBanner("UNO!", "#e5312b", e.by === 0 ? "One card left!" : `${PLAYER_NAMES[e.by]} is down to one`);
+          if (e.by !== 0) buzz(30);
+          break;
+        case "reshuffle":
+          showBanner("RESHUFFLE", "#8b5cf6");
+          break;
+        case "win":
+          if (e.by === 0) {
+            sfx.win();
+            buzz([40, 40, 40, 40, 120]);
+            addFx(
+              [
+                {
+                  kind: "confetti",
+                  pieces: Array.from({ length: 90 }, () => ({
+                    l: rnd(0, 100),
+                    d: rnd(0, 0.9),
+                    t: rnd(2.2, 4),
+                    c: COLOR_HEX[COLORS[Math.floor(rnd(0, 4))]],
+                    x: rnd(-120, 120),
+                    r: rnd(360, 1080),
+                    w: rnd(6, 12),
+                  })),
+                },
+              ],
+              5000
+            );
+            showBanner("YOU WIN!", "#f6c910");
+          } else {
+            sfx.lose();
+            showBanner(`${PLAYER_NAMES[e.by]} WINS`, "#e5312b");
+          }
+          break;
+      }
+    }
+    if (g.cur === 0 && prevCur.current !== 0 && g.winner == null && g.tick > 0) sfx.turn();
+    prevCur.current = g.cur;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.tick]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const t = window.setTimeout(() => setBanner((b) => (b && b.id === banner.id ? null : b)), 1000);
+    return () => clearTimeout(t);
+  }, [banner]);
+
+  /* ---------- AI ---------- */
+  useEffect(() => {
+    if (screen !== "play" || paused || g.winner != null || g.cur === 0) return;
+    const delay = g.drew ? 620 : g.tick === 0 ? 900 : 860;
+    const t = window.setTimeout(() => commit(aiStep(gRef.current)), delay);
+    return () => clearTimeout(t);
+  }, [g.tick, g.cur, g.winner, g.drew, paused, screen, commit]);
+
+  /* ---------- auto pass after fruitless draw ---------- */
+  useEffect(() => {
+    if (screen !== "play" || paused || g.winner != null || g.cur !== 0 || !g.drew) return;
+    if (playableIds(g).size > 0) return;
+    const t = window.setTimeout(() => {
+      const cur = gRef.current;
+      if (cur.cur === 0 && cur.drew) commit(passTurn(cur, 0));
+    }, 750);
+    return () => clearTimeout(t);
+  }, [g, paused, screen, commit]);
+
+  /* ---------- match end ---------- */
+  useEffect(() => {
+    if (screen !== "play" || g.winner == null) return;
+    const t = window.setTimeout(() => {
+      const entry: ScoreEntry = {
+        id: `${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+        name: (name || "Player").trim() || "Player",
+        score: g.score,
+        win: g.winner === 0,
+        left: g.hands[0].length,
+        turns: g.turns,
+        date: Date.now(),
+      };
+      const { list, rank } = addScore(entry);
+      setScores(list);
+      setResult({ id: entry.id, rank });
+      setScreen("over");
+    }, 1900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.winner, screen]);
+
+  /* ---------- flow ---------- */
+  const startMatch = useCallback(() => {
+    unlock();
+    sfx.click();
+    const n = (name || "Player").trim() || "Player";
+    setNameState(n);
+    storeName(n);
+    const ng = newGame();
+    gRef.current = ng;
+    setG(ng);
+    setMatchId((m) => m + 1);
+    setSel(-1);
+    setPicker(null);
+    setFx([]);
+    setBanner(null);
+    setPaused(false);
+    setArmed(false);
+    prevCur.current = 0;
+    setScreen("play");
+  }, [name]);
+
+  const toMenu = useCallback(() => {
+    sfx.click();
+    setScreen("menu");
+    setPaused(false);
+    setPicker(null);
+    setScores(loadScores());
+  }, []);
+
+  const pause = useCallback(() => {
+    if (screen !== "play" || gRef.current.winner != null) return;
+    setPicker(null);
+    setPaused(true);
+    sfx.click();
+  }, [screen]);
+  const resume = useCallback(() => {
+    gRef.current.turnStart = Date.now();
+    setPaused(false);
+    sfx.click();
+  }, []);
+
+  useEffect(() => {
+    const h = () => {
+      if (document.hidden) setPaused((p) => (screen === "play" && gRef.current.winner == null ? true : p));
+    };
+    document.addEventListener("visibilitychange", h);
+    return () => document.removeEventListener("visibilitychange", h);
+  }, [screen]);
+
+  /* ---------- human actions ---------- */
+  const myHand = useMemo(() => sortHand(g.hands[0]), [g.hands[0]]);
+  const playable = useMemo(() => playableIds(g), [g]);
+  const myTurn = screen === "play" && !paused && g.cur === 0 && g.winner == null;
+  const selIdx = sel >= myHand.length ? myHand.length - 1 : sel;
+
+  const badTap = useCallback((id: number) => {
+    sfx.bad();
+    buzz(25);
+    setShake((s) => ({ id, n: (s?.n ?? 0) + 1 }));
+  }, []);
+
+  const doPlay = useCallback(
+    (c: CardT, color: Color | undefined, keepSel: boolean) => {
+      const cur = gRef.current;
+      if (cur.cur !== 0 || cur.winner != null) return;
+      setPicker(null);
+      if (!keepSel) setSel(-1);
+      commit(playCard(cur, 0, c.id, color));
+    },
+    [commit]
+  );
+
+  const attemptPlay = useCallback(
+    (idx: number, keepSel: boolean) => {
+      const cur = gRef.current;
+      if (screen !== "play" || paused || picker || cur.cur !== 0 || cur.winner != null) return;
+      const hand = sortHand(cur.hands[0]);
+      const c = hand[idx];
+      if (!c) return;
+      if (!canPlay(c, topCard(cur), cur.color)) return badTap(c.id);
+      if (c.color === "wild" && hand.length > 1) {
+        setPicker(c);
+        return;
+      }
+      doPlay(c, "red", keepSel);
+    },
+    [screen, paused, picker, badTap, doPlay]
+  );
+
+  const humanDraw = useCallback(() => {
+    const cur = gRef.current;
+    if (screen !== "play" || paused || picker || cur.cur !== 0 || cur.winner != null) return;
+    if (cur.drew) {
+      sfx.click();
+      commit(passTurn(cur, 0));
+      return;
+    }
+    const n = drawTurn(cur, 0);
+    commit(n);
+    if (mode.current === "kbd" && n.drewId != null) {
+      const idx = sortHand(n.hands[0]).findIndex((c) => c.id === n.drewId);
+      setSel(idx);
+    }
+  }, [screen, paused, picker, commit]);
+
+  const onTap = useCallback(
+    (idx: number, pointer: string) => {
+      mode.current = pointer === "mouse" ? "mouse" : "touch";
+      if (pointer === "mouse") return attemptPlay(idx, false);
+      const hand = sortHand(gRef.current.hands[0]);
+      const n = hand.length;
+      const avail = size.w - cw - 24;
+      const step = n > 1 ? Math.min(cw * 0.78, avail / (n - 1)) : 0;
+      const dense = step < cw * 0.42;
+      if (!dense || sel === idx) return attemptPlay(idx, false);
+      sfx.click();
+      setSel(idx);
+    },
+    [attemptPlay, size.w, cw, sel]
+  );
+
+  // keep keyboard selection sensible
+  useEffect(() => {
+    if (mode.current !== "kbd" || !myTurn) return;
+    if (sel < 0 || sel >= myHand.length) {
+      const i = myHand.findIndex((c) => playable.has(c.id));
+      setSel(i >= 0 ? i : 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.tick, myTurn]);
+
+  /* ---------- keyboard ---------- */
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "m") {
+      setMutedState((m) => !m);
+      return;
+    }
+    if (screen === "play") {
+      if (picker) return; // picker owns the keyboard
+      if (k === "escape" || k === "p") {
+        e.preventDefault();
+        if (paused) resume();
+        else pause();
+        return;
+      }
+      if (paused) {
+        if (k === "r") startMatch();
+        return;
+      }
+      if (g.winner != null) return;
+      if (k === "arrowleft" || k === "arrowright") {
+        e.preventDefault();
+        mode.current = "kbd";
+        const dir = k === "arrowleft" ? -1 : 1;
+        const n = myHand.length;
+        if (!n) return;
+        let i = selIdx < 0 ? (dir > 0 ? -1 : n) : selIdx;
+        let found = -1;
+        for (let s = 1; s <= n; s++) {
+          const j = i + dir * s;
+          if (j < 0 || j >= n) break;
+          if (!myTurn || playable.has(myHand[j].id)) {
+            found = j;
+            break;
+          }
+        }
+        if (found < 0) found = clamp(i + dir, 0, n - 1);
+        if (found !== selIdx) sfx.click();
+        setSel(found);
+      } else if (k === "enter" || k === " " || k === "arrowup") {
+        e.preventDefault();
+        mode.current = "kbd";
+        if (selIdx < 0) {
+          const i = myHand.findIndex((c) => playable.has(c.id));
+          setSel(i >= 0 ? i : 0);
+        } else attemptPlay(selIdx, true);
+      } else if (k === "d" || k === "arrowdown") {
+        e.preventDefault();
+        mode.current = "kbd";
+        humanDraw();
+      }
+    } else if (screen === "over") {
+      if (k === "r") startMatch();
+      else if (k === "escape") toMenu();
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  /* ---------- derived view ---------- */
+  const top = topCard(g);
+  const accent = COLOR_HEX[g.color];
+  const pileOff = tw * 0.5 + 14;
+  const mustDraw = myTurn && !g.drew && playable.size === 0;
+  const status =
+    g.winner != null
+      ? ""
+      : g.cur === 0
+        ? g.drew
+          ? playable.size
+            ? "Play it — or pass"
+            : "No match — passing…"
+          : playable.size
+            ? "YOUR TURN"
+            : "No match — draw a card!"
+        : `${PLAYER_NAMES[g.cur]} is thinking…`;
+
+  const discardShown = g.discard.slice(-5);
+  const lastIdx = g.discard.length - 1;
+  const fromVec = (by: number) => {
+    if (by < 0) return [0, -size.h * 0.4];
+    if (by === 0) return [pileOff * -1 + 0, size.h * 0.34];
+    return [(by - 2) * (size.w / 3) - pileOff, -size.h * 0.3];
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className="app"
+      style={{ ["--accent" as any]: accent, height: "100dvh" }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="felt" />
+      <div className="vignette" />
+
+      {screen !== "menu" && (
+        <div key={matchId} className="relative z-10 flex h-full flex-col">
+          {/* HUD */}
+          <div className="hud">
+            <button className="hud-btn" tabIndex={-1} onClick={pause} aria-label="Pause">
+              ⏸
+            </button>
+            <div className="flex flex-1 items-center justify-center gap-3">
+              <div className="text-center leading-none">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">Score</div>
+                <div className="font-display text-3xl text-yellow-300 sm:text-4xl">
+                  <Score value={g.score} />
+                </div>
+              </div>
+              {g.combo >= 2 && (
+                <div key={g.combo} className="combo">
+                  🔥 ×{g.combo}
+                </div>
+              )}
+            </div>
+            <button className="hud-btn" tabIndex={-1} onClick={() => setMutedState((m) => !m)} aria-label="Mute">
+              {muted ? "🔇" : "🔊"}
+            </button>
+            <button
+              className={`hud-btn ${armed ? "armed" : ""}`}
+              tabIndex={-1}
+              aria-label="Restart match"
+              onClick={() => {
+                if (armed) startMatch();
+                else {
+                  setArmed(true);
+                  window.setTimeout(() => setArmed(false), 2000);
+                }
+              }}
+            >
+              {armed ? "Sure?" : "↻"}
+            </button>
+          </div>
+
+          {/* Opponents */}
+          <div className="grid grid-cols-3 gap-1 px-1 sm:gap-3 sm:px-6">
+            {[1, 2, 3].map((p) => {
+              const n = g.hands[p].length;
+              const active = g.cur === p && g.winner == null;
+              return (
+                <div key={p} className={`opp ${active ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[p] }}>
+                  <div className="flex items-center gap-2">
+                    <div className="avatar" style={{ background: AV_COLORS[p] }}>
+                      {AVATARS[p]}
+                    </div>
+                    <div className="min-w-0 text-left leading-tight">
+                      <div className="truncate text-xs font-extrabold text-white sm:text-sm">{PLAYER_NAMES[p]}</div>
+                      <div className="flex items-center gap-1">
+                        <span key={n} className="count-badge">
+                          {n}
+                        </span>
+                        {n === 1 && <span className="uno-tag">UNO</span>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mini-fan">
+                    {Array.from({ length: Math.min(n, 12) }, (_, i) => (
+                      <span key={i} className="mini-back" style={{ left: i * (small ? 5 : 7) }} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Table */}
+          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center">
+            <div className="relative flex items-center justify-center" style={{ gap: 28 }}>
+              {/* direction ring */}
+              <div
+                className="pointer-events-none absolute left-1/2 top-1/2"
+                style={{ width: tw * 3.3, height: tw * 3.3, marginLeft: -tw * 1.65, marginTop: -tw * 1.65, transform: g.dir === 1 ? "none" : "scaleX(-1)" }}
+              >
+                <svg viewBox="0 0 100 100" className="ring-spin h-full w-full" fill="none" stroke={accent} strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
+                  <path d="M50 6 A44 44 0 0 1 94 50" />
+                  <path d="M50 94 A44 44 0 0 1 6 50" />
+                  <path d="M88 44 L94 51 L100 44" strokeLinejoin="round" />
+                  <path d="M12 56 L6 49 L0 56" strokeLinejoin="round" />
+                </svg>
+              </div>
+
+              {/* draw pile */}
+              <div
+                className={`pile-wrap ${mustDraw || (myTurn && g.drew) ? "needs" : ""}`}
+                style={{ width: tw, height: tw * 1.5 }}
+                onClick={() => {
+                  mode.current = mode.current === "kbd" ? "mouse" : mode.current;
+                  humanDraw();
+                }}
+                role="button"
+                tabIndex={-1}
+                aria-label="Draw pile"
+              >
+                {[2, 1, 0].map((i) => (
+                  <div key={i} className="absolute left-0 top-0" style={{ transform: `translate(${-i * 2}px, ${-i * 2}px)` }}>
+                    <CardBack size={tw} />
+                  </div>
+                ))}
+                <div className="pile-count">{g.draw.length}</div>
+                {myTurn && g.drew && <div className="pass-tag">PASS ⏭</div>}
+                {mustDraw && <div className="pass-tag">DRAW</div>}
+                {fx
+                  .filter((f) => f.kind === "ghost")
+                  .map((f) => (
+                    <div
+                      key={f.id}
+                      className="ghost"
+                      style={{ ["--tx" as any]: `${f.dx}px`, ["--ty" as any]: `${f.dy}px`, animationDelay: `${f.delay}ms` }}
+                    >
+                      <CardBack size={tw * 0.6} />
+                    </div>
+                  ))}
+              </div>
+
+              {/* discard pile */}
+              <div className="pile-wrap" style={{ width: tw, height: tw * 1.5 }}>
+                <div className="pile-glow" style={{ boxShadow: `0 0 ${tw * 0.5}px ${tw * 0.12}px ${accent}` }} />
+                {discardShown.map((c) => {
+                  const isTop = c.id === top.id;
+                  const [fx0, fy0] = isTop ? fromVec(g.lastBy) : [0, 0];
+                  const ci = g.discard.indexOf(c);
+                  const r = ((c.id * 37) % 21) - 10;
+                  const ox = ((c.id * 53) % 13) - 6;
+                  const oy = ((c.id * 29) % 11) - 5;
+                  return (
+                    <div
+                      key={c.id}
+                      className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isTop && g.lastBy === -1 ? "drop" : ""}`}
+                      style={{
+                        ["--r" as any]: `${r}deg`,
+                        ["--ox" as any]: `${ox}px`,
+                        ["--oy" as any]: `${oy}px`,
+                        ["--fx" as any]: `${fx0}px`,
+                        ["--fy" as any]: `${fy0}px`,
+                        ["--fr" as any]: `${((c.id * 17) % 61) - 30}deg`,
+                      }}
+                    >
+                      <Card card={c} size={tw} />
+                    </div>
+                  );
+                })}
+                <div className="color-dot" style={{ background: accent }} />
+                {fx
+                  .filter((f) => f.kind === "burst" || f.kind === "score")
+                  .map((f) =>
+                    f.kind === "burst" ? (
+                      <div key={f.id} className="burst">
+                        {f.parts.map((p: any, i: number) => (
+                          <i
+                            key={i}
+                            className="spark"
+                            style={{
+                              ["--dx" as any]: `${p.dx}px`,
+                              ["--dy" as any]: `${p.dy}px`,
+                              ["--sr" as any]: `${p.r}deg`,
+                              width: p.s,
+                              height: p.s,
+                              background: p.c,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div key={f.id} className="floaty">
+                        <span>{f.text}</span>
+                        {f.sub && <small>{f.sub}</small>}
+                      </div>
+                    )
+                  )}
+              </div>
+            </div>
+
+            <div className={`status ${g.cur === 0 && g.winner == null ? "mine" : ""}`} style={{ marginTop: tw * 0.28 }}>
+              <span className="status-dot" style={{ background: accent }} />
+              {status}
+            </div>
+          </div>
+
+          {/* Hand */}
+          <div className="relative pb-[max(env(safe-area-inset-bottom),6px)]">
+            <Hand
+              hand={myHand}
+              playable={playable}
+              myTurn={myTurn}
+              sel={selIdx}
+              cw={cw}
+              width={size.w}
+              dealing={g.tick === 0}
+              shake={shake}
+              onTap={onTap}
+              onMouseMove={() => {
+                if (sel >= 0) {
+                  mode.current = "mouse";
+                  setSel(-1);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* overlays */}
+      {banner && screen === "play" && (
+        <div key={banner.id} className="banner" style={{ ["--bc" as any]: banner.color }}>
+          <div className="banner-text">{banner.text}</div>
+          {banner.sub && <div className="banner-sub">{banner.sub}</div>}
+        </div>
+      )}
+      {fx
+        .filter((f) => f.kind === "confetti")
+        .map((f) => (
+          <div key={f.id} className="confetti">
+            {f.pieces.map((p: any, i: number) => (
+              <i
+                key={i}
+                style={{
+                  left: `${p.l}%`,
+                  background: p.c,
+                  width: p.w,
+                  height: p.w * 1.6,
+                  animationDelay: `${p.d}s`,
+                  animationDuration: `${p.t}s`,
+                  ["--cx" as any]: `${p.x}px`,
+                  ["--cr" as any]: `${p.r}deg`,
+                }}
+              />
+            ))}
+          </div>
+        ))}
+
+      {picker && screen === "play" && !paused && (
+        <ColorPicker
+          onPick={(c) => {
+            sfx.click();
+            doPlay(picker, c, true);
+          }}
+          onCancel={() => setPicker(null)}
+        />
+      )}
+
+      {paused && screen === "play" && (
+        <PauseScreen
+          onResume={resume}
+          onRestart={startMatch}
+          onQuit={toMenu}
+          muted={muted}
+          onMute={() => setMutedState((m) => !m)}
+        />
+      )}
+
+      {screen === "over" && (
+        <OverScreen
+          game={g}
+          name={name || "Player"}
+          rank={result.rank}
+          scores={scores}
+          entryId={result.id}
+          onAgain={startMatch}
+          onQuit={toMenu}
+        />
+      )}
+
+      {screen === "menu" && (
+        <StartScreen
+          name={name}
+          setName={setNameState}
+          onStart={startMatch}
+          scores={scores}
+        />
+      )}
+      {screen === "menu" && scores.length > 0 && (
+        <button
+          className="fixed bottom-2 right-3 z-40 text-[11px] text-white/30 underline hover:text-white/70"
+          onClick={() => {
+            if (window.confirm("Clear all high scores?")) {
+              clearScores();
+              setScores([]);
+            }
+          }}
+        >
+          reset scores
+        </button>
+      )}
+    </div>
+  );
+}
