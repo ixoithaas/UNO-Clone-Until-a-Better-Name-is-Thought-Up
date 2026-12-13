@@ -307,7 +307,7 @@ function colorWheelSlicePath(index: number) {
   return `M ${COLOR_WHEEL_CENTER} ${COLOR_WHEEL_CENTER} L ${first.x.toFixed(2)} ${first.y.toFixed(2)} A ${COLOR_WHEEL_RADIUS} ${COLOR_WHEEL_RADIUS} 0 0 1 ${last.x.toFixed(2)} ${last.y.toFixed(2)} Z`;
 }
 
-export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; onCancel: () => void }) {
+export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
   const [idx, setIdx] = useState(0);
   const idxRef = useRef(0);
   idxRef.current = idx;
@@ -318,7 +318,6 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
       if (k === "arrowleft" || k === "arrowup") setIdx((i) => (i + COLORS.length - 1) % COLORS.length);
       else if (k === "arrowright" || k === "arrowdown") setIdx((i) => (i + 1) % COLORS.length);
       else if (k === "enter" || k === " ") onPick(COLORS[idxRef.current]);
-      else if (k === "escape") onCancel();
       else if (k >= "1" && k <= "9") onPick(COLORS[Number(k) - 1]);
       else if (k === "0") onPick(COLORS[COLORS.length - 1]);
       else if (k === "r") onPick("red");
@@ -333,17 +332,16 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
     };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
-  }, [onPick, onCancel]);
+  }, [onPick]);
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4" onClick={onCancel}>
-      <div className="pop-in my-auto w-full max-w-[420px] text-center" onClick={(e) => e.stopPropagation()}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4">
+      <div className="pop-in my-auto w-full max-w-[420px] text-center">
         <div className="mb-1 font-display text-2xl tracking-wide text-white drop-shadow sm:text-3xl">CHOOSE A COLOUR</div>
         <div className="picker-wheel-stage">
           <svg className="picker-wheel-disc" viewBox="0 0 280 280" role="group" aria-label="Choose a colour">
             {COLORS.map((c, i) => {
               const label = colorWheelPoint(-90 + i * COLOR_WHEEL_STEP, 91);
-              const light = c === "yellow" || c === "orange";
               const key = i === COLORS.length - 1 ? "0" : String(i + 1);
               return (
                 <g key={c}>
@@ -366,8 +364,8 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
                     className="picker-wheel-label"
                     x={label.x}
                     y={label.y}
-                    fill={light ? "#1b1025" : "#fff"}
-                    stroke={light ? "rgba(255,255,255,.5)" : "rgba(0,0,0,.45)"}
+                    fill="#fff"
+                    stroke="rgba(0,0,0,.6)"
                   >
                     {c.toUpperCase()}
                   </text>
@@ -382,9 +380,6 @@ export function ColorPicker({ onPick, onCancel }: { onPick: (c: Color) => void; 
           </div>
         </div>
         <div className="picker-wheel-hint">Hover or tap a slice · Arrow keys browse · Enter chooses</div>
-        <button className="mt-2 text-sm font-semibold text-white/60 underline" onClick={onCancel}>
-          Cancel (Esc)
-        </button>
       </div>
     </div>
   );

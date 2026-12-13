@@ -802,7 +802,6 @@ export default function GameApp() {
             sfx.click();
             doPlay(picker, c, true);
           }}
-          onCancel={() => setPicker(null)}
         />
       )}
 
