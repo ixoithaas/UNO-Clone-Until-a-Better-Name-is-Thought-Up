@@ -172,9 +172,12 @@ button {
 .sym svg {
   filter: drop-shadow(0.035em 0.035em 0 rgba(0, 0, 0, 0.22));
 }
+.d2sym,
+.wsym {
+  font-size: 0.5em;
+}
 .wsym {
   color: #fff;
-  font-size: 0.5em;
   text-shadow: 0.04em 0.04em 0 #000;
   -webkit-text-stroke: 0.04em #000;
   paint-order: stroke fill;
