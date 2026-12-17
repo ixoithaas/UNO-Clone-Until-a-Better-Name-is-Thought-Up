@@ -35,7 +35,7 @@ function CardImpl({ card, size, className = "" }: { card: CardT; size: number; c
       <div className="card-face">
         <div className="oval" />
         {!wild && (
-          <span className="sym">
+          <span className={card.kind === "d2" ? "sym d2sym" : "sym"}>
             <Glyph card={card} />
           </span>
         )}
