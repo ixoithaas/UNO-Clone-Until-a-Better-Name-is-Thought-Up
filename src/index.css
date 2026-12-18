@@ -171,6 +171,10 @@ button {
   color: var(--cc);
   text-shadow: 0.035em 0.035em 0 rgba(0, 0, 0, 0.22);
 }
+.sym > span {
+  font-style: normal;
+  transform: skewX(-14deg);
+}
 .sym .ul {
   text-decoration: underline;
   text-decoration-thickness: 0.07em;
@@ -182,9 +186,6 @@ button {
 .d2sym,
 .wsym {
   font-size: 0.5em;
-}
-.d2sym {
-  transform: translateX(-0.1em);
 }
 .wsym {
   color: #fff;
