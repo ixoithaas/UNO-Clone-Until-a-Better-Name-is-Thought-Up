@@ -1,7 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --font-display: "Oswald", "Arial Narrow", "Trebuchet MS", system-ui, sans-serif;
+}
+
+@layer components {
+  .font-display {
+    font-weight: 700;
+  }
 }
 
 @property --accent {
@@ -82,6 +88,7 @@ button {
     0 0.015em 0.04em rgba(0, 0, 0, 0.5),
     0 0.05em 0.12em rgba(0, 0, 0, 0.35);
   font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .card-face {
@@ -175,6 +182,9 @@ button {
 .d2sym,
 .wsym {
   font-size: 0.5em;
+}
+.d2sym {
+  transform: translateX(-0.1em);
 }
 .wsym {
   color: #fff;
@@ -338,6 +348,7 @@ button {
   background: #f6c910;
   color: #2a1200;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
@@ -381,6 +392,7 @@ button {
 .floaty span {
   display: block;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 34px;
   color: #f6c910;
   -webkit-text-stroke: 5px #1a0d2e;
@@ -389,6 +401,7 @@ button {
 .floaty small {
   display: block;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 15px;
   color: #fff;
   -webkit-text-stroke: 4px #e5312b;
@@ -464,6 +477,7 @@ button {
   border-radius: 6px;
   background: #e5312b;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 11px;
   animation: blink 0.5s steps(2) infinite;
 }
@@ -520,6 +534,7 @@ button {
   background: linear-gradient(#ff9a1f, #e5312b);
   border: 2px solid #fff;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 17px;
   animation: pop 0.4s cubic-bezier(0.2, 1.8, 0.4, 1);
 }
@@ -538,6 +553,7 @@ button {
 .banner-text {
   display: inline-block;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: clamp(54px, 15vw, 120px);
   line-height: 1;
   font-style: italic;
@@ -550,6 +566,7 @@ button {
 .banner-sub {
   margin-top: 4px;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: clamp(16px, 4vw, 24px);
   color: #fff;
   -webkit-text-stroke: 5px #14081f;
@@ -768,6 +785,7 @@ button {
   padding: 13px 20px;
   border-radius: 16px;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1.2rem;
   letter-spacing: 0.04em;
   text-align: center;
@@ -836,6 +854,7 @@ button {
 .logo-text {
   position: relative;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 66px;
   line-height: 0.88;
   font-style: italic;
