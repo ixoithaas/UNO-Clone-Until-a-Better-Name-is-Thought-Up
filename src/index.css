@@ -449,6 +449,14 @@ button {
   position: relative;
   z-index: 1;
 }
+.table-core {
+  position: relative;
+  flex: none;
+}
+.draw-pile,
+.discard-pile {
+  position: absolute;
+}
 .opponent-seat {
   position: absolute;
   z-index: 4;
@@ -565,10 +573,6 @@ button {
 .seat-card {
   position: absolute;
   top: 0;
-}
-.seat-card-side {
-  transform: rotate(90deg);
-  transform-origin: center;
 }
 .avatar {
   display: grid;
@@ -1243,10 +1247,13 @@ button {
   .seat-right {
     right: 3px;
   }
+  .opponent-seat {
+    gap: 4px;
+  }
   .seat-left .seat-profile,
   .seat-right .seat-profile {
-    width: 48px;
-    padding: 5px 3px;
+    width: 40px;
+    padding: 5px 2px;
   }
   .seat-profile {
     gap: 5px;
