@@ -94,15 +94,15 @@ function OpponentSeat({
 }) {
   const visibleCount = Math.min(count, 10);
   const mid = (visibleCount - 1) / 2;
-  const cardStep = cardSize * (position === "top" ? 0.35 : compact ? 0.14 : 0.18);
+  const cardStep = cardSize * (position === "top" ? 0.35 : compact ? 0.14 : 0.28);
   const fanSpan =
-    position === "top"
+    position === "top" || !compact
       ? cardSize + Math.max(0, visibleCount - 1) * cardStep
       : cardSize * 1.5 + Math.max(0, visibleCount - 1) * cardStep;
   const fanStyle =
-    position === "top"
+    position === "top" || !compact
       ? { width: fanSpan, height: cardSize * 1.65 }
-      : { width: cardSize * (compact ? 1.2 : 1.35), height: fanSpan };
+      : { width: cardSize * 1.2, height: fanSpan };
 
   return (
     <div className={`opponent-seat seat-${position} ${active ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[player] }}>
@@ -122,7 +122,7 @@ function OpponentSeat({
       </div>
       <div className={`seat-fan ${position === "top" ? "seat-fan-top" : "seat-fan-side"}`} style={fanStyle}>
         {Array.from({ length: visibleCount }, (_, i) => {
-          const sideAngle = (position === "left" ? -1 : 1) * (8 - i * 1.4);
+          const sideAngle = (position === "left" ? -1 : 1) * (compact ? 8 - i * 1.4 : 12 - i * 1.7);
           const topAngle = (i - mid) * 1.5;
           return (
             <div
@@ -131,11 +131,17 @@ function OpponentSeat({
               style={
                 position === "top"
                   ? { left: i * cardStep, top: Math.abs(i - mid) * cardSize * 0.045, transform: `rotate(${topAngle}deg)` }
-                  : {
-                      left: (position === "left" ? i : visibleCount - 1 - i) * cardSize * (compact ? 0.02 : 0.035),
-                      top: i * cardStep - cardSize * 0.25,
-                      transform: `rotate(${sideAngle}deg)`,
-                    }
+                  : compact
+                    ? {
+                        left: (position === "left" ? i : visibleCount - 1 - i) * cardSize * 0.02,
+                        top: i * cardStep - cardSize * 0.25,
+                        transform: `rotate(${sideAngle}deg)`,
+                      }
+                    : {
+                        left: (position === "left" ? i : visibleCount - 1 - i) * cardStep,
+                        top: Math.abs(i - mid) * cardSize * 0.045,
+                        transform: `rotate(${sideAngle}deg)`,
+                      }
               }
             >
               <CardBack size={cardSize} />
@@ -187,6 +193,7 @@ export default function GameApp() {
     };
   }, []);
   const small = size.w < 640;
+  const compactSeats = size.w < 900;
   const cw = Math.round(clamp(Math.min(size.h * 0.105, small ? size.w * 0.14 : 120), 44, 104));
   const tw = cw;
   const tableCoreWidthScale = small ? 3 : 6.2;
@@ -651,10 +658,10 @@ export default function GameApp() {
 
           {/* Table and opponent seats */}
           <div className="table-arena relative flex min-h-0 flex-1 items-center justify-center">
-            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={small} />
-            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={small} />
-            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={small} />
-            <div className="table-center flex flex-col items-center justify-center">
+            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={compactSeats} />
+            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} />
+            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} />
+            <div className="table-center flex flex-col items-center justify-center" style={{ transform: `translateY(${tw * 0.55}px)` }}>
               <div className="table-core" style={{ width: tw * tableCoreWidthScale, height: tw * tableCoreHeightScale }}>
                 {/* direction ring */}
                 <div
