@@ -34,7 +34,6 @@ function MiniColorWheel() {
           strokeLinejoin="round"
         />
       ))}
-      <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r="38" fill="#151515" stroke="#fff" strokeWidth="4" />
       <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r="137" fill="none" stroke="#fff" strokeWidth="4" />
     </svg>
   );

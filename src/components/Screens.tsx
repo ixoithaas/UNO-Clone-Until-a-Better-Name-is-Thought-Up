@@ -336,43 +336,28 @@ export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
         <div className="picker-wheel-stage">
           <svg className="picker-wheel-disc" viewBox="0 0 280 280" role="group" aria-label="Choose a colour">
             {COLORS.map((c, i) => {
-              const label = colorWheelPoint(-90 + i * COLOR_WHEEL_STEP, 91);
               const key = i === COLORS.length - 1 ? "0" : String(i + 1);
               return (
-                <g key={c}>
-                  <path
-                    className={`picker-wheel-slice ${i === idx ? "active" : ""}`}
-                    d={colorWheelSlicePath(i)}
-                    fill={COLOR_HEX[c]}
-                    stroke={i === idx ? "#fff" : "rgba(255,255,255,.78)"}
-                    strokeWidth={i === idx ? 5 : 2}
-                    strokeLinejoin="round"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Choose ${c} colour, key ${key}`}
-                    aria-pressed={i === idx}
-                    onMouseEnter={() => setIdx(i)}
-                    onFocus={() => setIdx(i)}
-                    onClick={() => onPick(c)}
-                  />
-                  <text
-                    className="picker-wheel-label"
-                    x={label.x}
-                    y={label.y}
-                    fill="#fff"
-                    stroke="rgba(0,0,0,.6)"
-                  >
-                    {c.toUpperCase()}
-                  </text>
-                </g>
+                <path
+                  key={c}
+                  className={`picker-wheel-slice ${i === idx ? "active" : ""}`}
+                  d={colorWheelSlicePath(i)}
+                  fill={COLOR_HEX[c]}
+                  stroke={i === idx ? "#fff" : "rgba(255,255,255,.78)"}
+                  strokeWidth={i === idx ? 5 : 2}
+                  strokeLinejoin="round"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Choose ${c} colour, key ${key}`}
+                  aria-pressed={i === idx}
+                  onMouseEnter={() => setIdx(i)}
+                  onFocus={() => setIdx(i)}
+                  onClick={() => onPick(c)}
+                />
               );
             })}
             <circle className="picker-wheel-rim" cx="140" cy="140" r="137" />
           </svg>
-          <div className="picker-wheel-hub" aria-live="polite">
-            <span>{COLORS[idx]}</span>
-            <small>KEY {idx === COLORS.length - 1 ? "0" : idx + 1}</small>
-          </div>
         </div>
       </div>
     </div>
