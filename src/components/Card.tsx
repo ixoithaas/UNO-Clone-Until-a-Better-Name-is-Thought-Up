@@ -1,5 +1,10 @@
 import { memo } from "react";
+import wildCardWheel from "../assets/wild-card-wheel.png?inline";
 import type { Card as CardT } from "../game/logic";
+
+function MiniColorWheel() {
+  return <img src={wildCardWheel} className="wild-wheel-icon" alt="" aria-hidden="true" />;
+}
 
 function Glyph({ card }: { card: CardT }) {
   switch (card.kind) {
@@ -24,7 +29,7 @@ function Glyph({ card }: { card: CardT }) {
     case "w4":
       return <span>+4</span>;
     default:
-      return <span>★</span>;
+      return <MiniColorWheel />;
   }
 }
 
