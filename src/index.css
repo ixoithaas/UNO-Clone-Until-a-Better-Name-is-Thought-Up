@@ -212,6 +212,12 @@ button {
   bottom: 0.3em;
   transform: rotate(180deg);
 }
+.wild-wheel-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+}
 .gloss {
   position: absolute;
   inset: 0;

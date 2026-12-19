@@ -1,42 +1,9 @@
 import { memo } from "react";
-import { COLORS, COLOR_HEX, type Card as CardT } from "../game/logic";
-
-const WHEEL_CENTER = 140;
-const WHEEL_RADIUS = 134;
-const WHEEL_STEP = 360 / COLORS.length;
-
-function wheelPoint(angle: number, radius: number) {
-  const radians = (angle * Math.PI) / 180;
-  return {
-    x: WHEEL_CENTER + Math.cos(radians) * radius,
-    y: WHEEL_CENTER + Math.sin(radians) * radius,
-  };
-}
-
-function wheelSlicePath(index: number) {
-  const start = -90 - WHEEL_STEP / 2 + index * WHEEL_STEP;
-  const end = start + WHEEL_STEP;
-  const first = wheelPoint(start, WHEEL_RADIUS);
-  const last = wheelPoint(end, WHEEL_RADIUS);
-  return `M ${WHEEL_CENTER} ${WHEEL_CENTER} L ${first.x.toFixed(2)} ${first.y.toFixed(2)} A ${WHEEL_RADIUS} ${WHEEL_RADIUS} 0 0 1 ${last.x.toFixed(2)} ${last.y.toFixed(2)} Z`;
-}
+import wildCardWheel from "../assets/wild-card-wheel.png?inline";
+import type { Card as CardT } from "../game/logic";
 
 function MiniColorWheel() {
-  return (
-    <svg viewBox="0 0 280 280" width="1em" height="1em" aria-hidden="true">
-      {COLORS.map((color, index) => (
-        <path
-          key={color}
-          d={wheelSlicePath(index)}
-          fill={COLOR_HEX[color]}
-          stroke="#fff"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      ))}
-      <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r="137" fill="none" stroke="#fff" strokeWidth="4" />
-    </svg>
-  );
+  return <img src={wildCardWheel} className="wild-wheel-icon" alt="" aria-hidden="true" />;
 }
 
 function Glyph({ card }: { card: CardT }) {
