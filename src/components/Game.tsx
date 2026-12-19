@@ -82,22 +82,27 @@ function OpponentSeat({
   count,
   active,
   position,
-  small,
+  cardSize,
+  compact,
 }: {
   player: number;
   count: number;
   active: boolean;
   position: OpponentPosition;
-  small: boolean;
+  cardSize: number;
+  compact: boolean;
 }) {
-  const cardSize = position === "top" ? (small ? 20 : 26) : small ? 18 : 23;
   const visibleCount = Math.min(count, 10);
-  const cardStep = cardSize * (position === "top" ? 0.42 : 0.48);
-  const fanSpan = cardSize + Math.max(0, visibleCount - 1) * cardStep;
+  const mid = (visibleCount - 1) / 2;
+  const cardStep = cardSize * (position === "top" ? 0.35 : compact ? 0.14 : 0.28);
+  const fanSpan =
+    position === "top" || !compact
+      ? cardSize + Math.max(0, visibleCount - 1) * cardStep
+      : cardSize * 1.5 + Math.max(0, visibleCount - 1) * cardStep;
   const fanStyle =
-    position === "top"
-      ? { width: fanSpan, height: cardSize * 1.5 }
-      : { width: cardSize * 1.5, height: fanSpan };
+    position === "top" || !compact
+      ? { width: fanSpan, height: cardSize * 1.65 }
+      : { width: cardSize * 1.2, height: fanSpan };
 
   return (
     <div className={`opponent-seat seat-${position} ${active ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[player] }}>
@@ -116,19 +121,33 @@ function OpponentSeat({
         </div>
       </div>
       <div className={`seat-fan ${position === "top" ? "seat-fan-top" : "seat-fan-side"}`} style={fanStyle}>
-        {Array.from({ length: visibleCount }, (_, i) => (
-          <div
-            key={i}
-            className={`seat-card ${position === "top" ? "" : "seat-card-side"}`}
-            style={
-              position === "top"
-                ? { left: i * cardStep }
-                : { left: (cardSize * 1.5 - cardSize) / 2, top: i * cardStep - cardSize * 0.25 }
-            }
-          >
-            <CardBack size={cardSize} />
-          </div>
-        ))}
+        {Array.from({ length: visibleCount }, (_, i) => {
+          const sideAngle = (position === "left" ? -1 : 1) * (compact ? 8 - i * 1.4 : 12 - i * 1.7);
+          const topAngle = (i - mid) * 1.5;
+          return (
+            <div
+              key={i}
+              className="seat-card"
+              style={
+                position === "top"
+                  ? { left: i * cardStep, top: Math.abs(i - mid) * cardSize * 0.045, transform: `rotate(${topAngle}deg)` }
+                  : compact
+                    ? {
+                        left: (position === "left" ? i : visibleCount - 1 - i) * cardSize * 0.02,
+                        top: i * cardStep - cardSize * 0.25,
+                        transform: `rotate(${sideAngle}deg)`,
+                      }
+                    : {
+                        left: (position === "left" ? i : visibleCount - 1 - i) * cardStep,
+                        top: Math.abs(i - mid) * cardSize * 0.045,
+                        transform: `rotate(${sideAngle}deg)`,
+                      }
+              }
+            >
+              <CardBack size={cardSize} />
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -174,8 +193,12 @@ export default function GameApp() {
     };
   }, []);
   const small = size.w < 640;
-  const cw = Math.round(clamp(Math.min(size.h * 0.125, small ? size.w * 0.17 : 120), 44, 104));
-  const tw = Math.round(clamp(cw * 1.2, 46, 120));
+  const compactSeats = size.w < 900;
+  const cw = Math.round(clamp(Math.min(size.h * 0.105, small ? size.w * 0.14 : 120), 44, 104));
+  const tw = cw;
+  const tableCoreWidthScale = small ? 3 : 6.2;
+  const tableCoreHeightScale = small ? 3 : 5.4;
+  const ringScale = small ? 2.6 : 5.4;
   const handGutter = small ? 54 : clamp(size.w * 0.12, 120, 170);
   const handWidth = Math.max(0, size.w - handGutter * 2);
 
@@ -560,7 +583,6 @@ export default function GameApp() {
   /* ---------- derived view ---------- */
   const top = topCard(g);
   const accent = COLOR_HEX[g.color];
-  const pileOff = tw * 0.5 + 14;
   const mustDraw = myTurn && !g.drew && playable.size === 0;
   const status =
     g.winner != null
@@ -579,10 +601,10 @@ export default function GameApp() {
   const lastIdx = g.discard.length - 1;
   const fromVec = (by: number) => {
     if (by < 0) return [0, -size.h * 0.4];
-    if (by === 0) return [-pileOff, size.h * 0.34];
-    if (by === 1) return [-size.w * 0.38 - pileOff, 0];
-    if (by === 3) return [size.w * 0.38 - pileOff, 0];
-    return [-pileOff, -size.h * 0.34];
+    if (by === 0) return [0, size.h * 0.34];
+    if (by === 1) return [-size.w * 0.38, 0];
+    if (by === 3) return [size.w * 0.38, 0];
+    return [0, -size.h * 0.34];
   };
 
   return (
@@ -636,15 +658,15 @@ export default function GameApp() {
 
           {/* Table and opponent seats */}
           <div className="table-arena relative flex min-h-0 flex-1 items-center justify-center">
-            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" small={small} />
-            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" small={small} />
-            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" small={small} />
-            <div className="table-center flex flex-col items-center justify-center">
-              <div className="relative flex items-center justify-center" style={{ gap: small ? 16 : 28 }}>
+            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={compactSeats} />
+            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} />
+            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} />
+            <div className="table-center flex flex-col items-center justify-center" style={{ transform: `translateY(${tw * 0.55}px)` }}>
+              <div className="table-core" style={{ width: tw * tableCoreWidthScale, height: tw * tableCoreHeightScale }}>
                 {/* direction ring */}
                 <div
                   className="pointer-events-none absolute left-1/2 top-1/2"
-                  style={{ width: tw * 3.3, height: tw * 3.3, marginLeft: -tw * 1.65, marginTop: -tw * 1.65, transform: g.dir === 1 ? "none" : "scaleX(-1)" }}
+                  style={{ width: tw * ringScale, height: tw * ringScale, marginLeft: -(tw * ringScale) / 2, marginTop: -(tw * ringScale) / 2, transform: g.dir === 1 ? "none" : "scaleX(-1)" }}
                 >
                   <svg viewBox="0 0 100 100" className="ring-spin h-full w-full" fill="none" stroke={accent} strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
                     <path d="M50 6 A44 44 0 0 1 94 50" />
@@ -656,8 +678,14 @@ export default function GameApp() {
 
                 {/* draw pile */}
                 <div
-                  className={`pile-wrap ${mustDraw || (myTurn && g.drew) ? "needs" : ""}`}
-                  style={{ width: tw, height: tw * 1.5 }}
+                  className={`pile-wrap draw-pile ${mustDraw || (myTurn && g.drew) ? "needs" : ""}`}
+                  style={{
+                    width: tw,
+                    height: tw * 1.5,
+                    left: "50%",
+                    top: "50%",
+                    translate: small ? `${-tw * 1.7}px ${-tw * 1.8}px` : `${-tw * 3.05}px ${-tw * 2.45}px`,
+                  }}
                   onClick={() => {
                     mode.current = mode.current === "kbd" ? "mouse" : mode.current;
                     humanDraw();
@@ -688,7 +716,10 @@ export default function GameApp() {
                 </div>
 
                 {/* discard pile */}
-                <div className="pile-wrap" style={{ width: tw, height: tw * 1.5 }}>
+                <div
+                  className="pile-wrap discard-pile"
+                  style={{ width: tw, height: tw * 1.5, left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
+                >
                   <div className="pile-glow" style={{ boxShadow: `0 0 ${tw * 0.5}px ${tw * 0.12}px ${accent}` }} />
                   {discardShown.map((c) => {
                     const isTop = c.id === top.id;
