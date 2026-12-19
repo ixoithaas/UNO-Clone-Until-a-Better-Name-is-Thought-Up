@@ -75,6 +75,65 @@ function Score({ value }: { value: number }) {
   );
 }
 
+type OpponentPosition = "top" | "left" | "right";
+
+function OpponentSeat({
+  player,
+  count,
+  active,
+  position,
+  small,
+}: {
+  player: number;
+  count: number;
+  active: boolean;
+  position: OpponentPosition;
+  small: boolean;
+}) {
+  const cardSize = position === "top" ? (small ? 20 : 26) : small ? 18 : 23;
+  const visibleCount = Math.min(count, 10);
+  const cardStep = cardSize * (position === "top" ? 0.42 : 0.48);
+  const fanSpan = cardSize + Math.max(0, visibleCount - 1) * cardStep;
+  const fanStyle =
+    position === "top"
+      ? { width: fanSpan, height: cardSize * 1.5 }
+      : { width: cardSize * 1.5, height: fanSpan };
+
+  return (
+    <div className={`opponent-seat seat-${position} ${active ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[player] }}>
+      <div className="seat-profile">
+        <div className="avatar" style={{ background: AV_COLORS[player] }}>
+          {AVATARS[player]}
+        </div>
+        <div className="seat-profile-text">
+          <div className="seat-name">{PLAYER_NAMES[player]}</div>
+          <div className="seat-count">
+            <span key={count} className="count-badge">
+              {count}
+            </span>
+            {count === 1 && <span className="uno-tag">UNO</span>}
+          </div>
+        </div>
+      </div>
+      <div className={`seat-fan ${position === "top" ? "seat-fan-top" : "seat-fan-side"}`} style={fanStyle}>
+        {Array.from({ length: visibleCount }, (_, i) => (
+          <div
+            key={i}
+            className={`seat-card ${position === "top" ? "" : "seat-card-side"}`}
+            style={
+              position === "top"
+                ? { left: i * cardStep }
+                : { left: (cardSize * 1.5 - cardSize) / 2, top: i * cardStep - cardSize * 0.25 }
+            }
+          >
+            <CardBack size={cardSize} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function GameApp() {
   const [screen, setScreen] = useState<Screen>("menu");
   const [paused, setPaused] = useState(false);
@@ -117,6 +176,8 @@ export default function GameApp() {
   const small = size.w < 640;
   const cw = Math.round(clamp(Math.min(size.h * 0.125, small ? size.w * 0.17 : 120), 44, 104));
   const tw = Math.round(clamp(cw * 1.2, 46, 120));
+  const handGutter = small ? 54 : clamp(size.w * 0.12, 120, 170);
+  const handWidth = Math.max(0, size.w - handGutter * 2);
 
   /* ---------- helpers ---------- */
   useEffect(() => {
@@ -518,8 +579,10 @@ export default function GameApp() {
   const lastIdx = g.discard.length - 1;
   const fromVec = (by: number) => {
     if (by < 0) return [0, -size.h * 0.4];
-    if (by === 0) return [pileOff * -1 + 0, size.h * 0.34];
-    return [(by - 2) * (size.w / 3) - pileOff, -size.h * 0.3];
+    if (by === 0) return [-pileOff, size.h * 0.34];
+    if (by === 1) return [-size.w * 0.38 - pileOff, 0];
+    if (by === 3) return [size.w * 0.38 - pileOff, 0];
+    return [-pileOff, -size.h * 0.34];
   };
 
   return (
@@ -571,169 +634,159 @@ export default function GameApp() {
             </button>
           </div>
 
-          {/* Opponents */}
-          <div className="grid grid-cols-3 gap-1 px-1 sm:gap-3 sm:px-6">
-            {[1, 2, 3].map((p) => {
-              const n = g.hands[p].length;
-              const active = g.cur === p && g.winner == null;
-              return (
-                <div key={p} className={`opp ${active ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[p] }}>
-                  <div className="flex items-center gap-2">
-                    <div className="avatar" style={{ background: AV_COLORS[p] }}>
-                      {AVATARS[p]}
-                    </div>
-                    <div className="min-w-0 text-left leading-tight">
-                      <div className="truncate text-xs font-extrabold text-white sm:text-sm">{PLAYER_NAMES[p]}</div>
-                      <div className="flex items-center gap-1">
-                        <span key={n} className="count-badge">
-                          {n}
-                        </span>
-                        {n === 1 && <span className="uno-tag">UNO</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mini-fan">
-                    {Array.from({ length: Math.min(n, 12) }, (_, i) => (
-                      <span key={i} className="mini-back" style={{ left: i * (small ? 5 : 7) }} />
-                    ))}
-                  </div>
+          {/* Table and opponent seats */}
+          <div className="table-arena relative flex min-h-0 flex-1 items-center justify-center">
+            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" small={small} />
+            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" small={small} />
+            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" small={small} />
+            <div className="table-center flex flex-col items-center justify-center">
+              <div className="relative flex items-center justify-center" style={{ gap: small ? 16 : 28 }}>
+                {/* direction ring */}
+                <div
+                  className="pointer-events-none absolute left-1/2 top-1/2"
+                  style={{ width: tw * 3.3, height: tw * 3.3, marginLeft: -tw * 1.65, marginTop: -tw * 1.65, transform: g.dir === 1 ? "none" : "scaleX(-1)" }}
+                >
+                  <svg viewBox="0 0 100 100" className="ring-spin h-full w-full" fill="none" stroke={accent} strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
+                    <path d="M50 6 A44 44 0 0 1 94 50" />
+                    <path d="M50 94 A44 44 0 0 1 6 50" />
+                    <path d="M88 44 L94 51 L100 44" strokeLinejoin="round" />
+                    <path d="M12 56 L6 49 L0 56" strokeLinejoin="round" />
+                  </svg>
                 </div>
-              );
-            })}
-          </div>
 
-          {/* Table */}
-          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center">
-            <div className="relative flex items-center justify-center" style={{ gap: 28 }}>
-              {/* direction ring */}
-              <div
-                className="pointer-events-none absolute left-1/2 top-1/2"
-                style={{ width: tw * 3.3, height: tw * 3.3, marginLeft: -tw * 1.65, marginTop: -tw * 1.65, transform: g.dir === 1 ? "none" : "scaleX(-1)" }}
-              >
-                <svg viewBox="0 0 100 100" className="ring-spin h-full w-full" fill="none" stroke={accent} strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
-                  <path d="M50 6 A44 44 0 0 1 94 50" />
-                  <path d="M50 94 A44 44 0 0 1 6 50" />
-                  <path d="M88 44 L94 51 L100 44" strokeLinejoin="round" />
-                  <path d="M12 56 L6 49 L0 56" strokeLinejoin="round" />
-                </svg>
-              </div>
-
-              {/* draw pile */}
-              <div
-                className={`pile-wrap ${mustDraw || (myTurn && g.drew) ? "needs" : ""}`}
-                style={{ width: tw, height: tw * 1.5 }}
-                onClick={() => {
-                  mode.current = mode.current === "kbd" ? "mouse" : mode.current;
-                  humanDraw();
-                }}
-                role="button"
-                tabIndex={-1}
-                aria-label="Draw pile"
-              >
-                {[2, 1, 0].map((i) => (
-                  <div key={i} className="absolute left-0 top-0" style={{ transform: `translate(${-i * 2}px, ${-i * 2}px)` }}>
-                    <CardBack size={tw} />
-                  </div>
-                ))}
-                <div className="pile-count">{g.draw.length}</div>
-                {myTurn && g.drew && <div className="pass-tag">PASS ⏭</div>}
-                {mustDraw && <div className="pass-tag">DRAW</div>}
-                {fx
-                  .filter((f) => f.kind === "ghost")
-                  .map((f) => (
-                    <div
-                      key={f.id}
-                      className="ghost"
-                      style={{ ["--tx" as any]: `${f.dx}px`, ["--ty" as any]: `${f.dy}px`, animationDelay: `${f.delay}ms` }}
-                    >
-                      <CardBack size={tw * 0.6} />
+                {/* draw pile */}
+                <div
+                  className={`pile-wrap ${mustDraw || (myTurn && g.drew) ? "needs" : ""}`}
+                  style={{ width: tw, height: tw * 1.5 }}
+                  onClick={() => {
+                    mode.current = mode.current === "kbd" ? "mouse" : mode.current;
+                    humanDraw();
+                  }}
+                  role="button"
+                  tabIndex={-1}
+                  aria-label="Draw pile"
+                >
+                  {[2, 1, 0].map((i) => (
+                    <div key={i} className="absolute left-0 top-0" style={{ transform: `translate(${-i * 2}px, ${-i * 2}px)` }}>
+                      <CardBack size={tw} />
                     </div>
                   ))}
+                  <div className="pile-count">{g.draw.length}</div>
+                  {myTurn && g.drew && <div className="pass-tag">PASS ⏭</div>}
+                  {mustDraw && <div className="pass-tag">DRAW</div>}
+                  {fx
+                    .filter((f) => f.kind === "ghost")
+                    .map((f) => (
+                      <div
+                        key={f.id}
+                        className="ghost"
+                        style={{ ["--tx" as any]: `${f.dx}px`, ["--ty" as any]: `${f.dy}px`, animationDelay: `${f.delay}ms` }}
+                      >
+                        <CardBack size={tw * 0.6} />
+                      </div>
+                    ))}
+                </div>
+
+                {/* discard pile */}
+                <div className="pile-wrap" style={{ width: tw, height: tw * 1.5 }}>
+                  <div className="pile-glow" style={{ boxShadow: `0 0 ${tw * 0.5}px ${tw * 0.12}px ${accent}` }} />
+                  {discardShown.map((c) => {
+                    const isTop = c.id === top.id;
+                    const [fx0, fy0] = isTop ? fromVec(g.lastBy) : [0, 0];
+                    const ci = g.discard.indexOf(c);
+                    const r = ((c.id * 37) % 21) - 10;
+                    const ox = ((c.id * 53) % 13) - 6;
+                    const oy = ((c.id * 29) % 11) - 5;
+                    return (
+                      <div
+                        key={c.id}
+                        className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isTop && g.lastBy === -1 ? "drop" : ""}`}
+                        style={{
+                          ["--r" as any]: `${r}deg`,
+                          ["--ox" as any]: `${ox}px`,
+                          ["--oy" as any]: `${oy}px`,
+                          ["--fx" as any]: `${fx0}px`,
+                          ["--fy" as any]: `${fy0}px`,
+                          ["--fr" as any]: `${((c.id * 17) % 61) - 30}deg`,
+                        }}
+                      >
+                        <Card card={c} size={tw} />
+                      </div>
+                    );
+                  })}
+                  <div className="color-dot" style={{ background: accent }} />
+                  {fx
+                    .filter((f) => f.kind === "burst" || f.kind === "score")
+                    .map((f) =>
+                      f.kind === "burst" ? (
+                        <div key={f.id} className="burst">
+                          {f.parts.map((p: any, i: number) => (
+                            <i
+                              key={i}
+                              className="spark"
+                              style={{
+                                ["--dx" as any]: `${p.dx}px`,
+                                ["--dy" as any]: `${p.dy}px`,
+                                ["--sr" as any]: `${p.r}deg`,
+                                width: p.s,
+                                height: p.s,
+                                background: p.c,
+                              }}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div key={f.id} className="floaty">
+                          <span>{f.text}</span>
+                          {f.sub && <small>{f.sub}</small>}
+                        </div>
+                      )
+                    )}
+                </div>
               </div>
 
-              {/* discard pile */}
-              <div className="pile-wrap" style={{ width: tw, height: tw * 1.5 }}>
-                <div className="pile-glow" style={{ boxShadow: `0 0 ${tw * 0.5}px ${tw * 0.12}px ${accent}` }} />
-                {discardShown.map((c) => {
-                  const isTop = c.id === top.id;
-                  const [fx0, fy0] = isTop ? fromVec(g.lastBy) : [0, 0];
-                  const ci = g.discard.indexOf(c);
-                  const r = ((c.id * 37) % 21) - 10;
-                  const ox = ((c.id * 53) % 13) - 6;
-                  const oy = ((c.id * 29) % 11) - 5;
-                  return (
-                    <div
-                      key={c.id}
-                      className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isTop && g.lastBy === -1 ? "drop" : ""}`}
-                      style={{
-                        ["--r" as any]: `${r}deg`,
-                        ["--ox" as any]: `${ox}px`,
-                        ["--oy" as any]: `${oy}px`,
-                        ["--fx" as any]: `${fx0}px`,
-                        ["--fy" as any]: `${fy0}px`,
-                        ["--fr" as any]: `${((c.id * 17) % 61) - 30}deg`,
-                      }}
-                    >
-                      <Card card={c} size={tw} />
-                    </div>
-                  );
-                })}
-                <div className="color-dot" style={{ background: accent }} />
-                {fx
-                  .filter((f) => f.kind === "burst" || f.kind === "score")
-                  .map((f) =>
-                    f.kind === "burst" ? (
-                      <div key={f.id} className="burst">
-                        {f.parts.map((p: any, i: number) => (
-                          <i
-                            key={i}
-                            className="spark"
-                            style={{
-                              ["--dx" as any]: `${p.dx}px`,
-                              ["--dy" as any]: `${p.dy}px`,
-                              ["--sr" as any]: `${p.r}deg`,
-                              width: p.s,
-                              height: p.s,
-                              background: p.c,
-                            }}
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <div key={f.id} className="floaty">
-                        <span>{f.text}</span>
-                        {f.sub && <small>{f.sub}</small>}
-                      </div>
-                    )
-                  )}
+              <div className={`status ${g.cur === 0 && g.winner == null ? "mine" : ""}`} style={{ marginTop: tw * 0.28 }}>
+                <span className="status-dot" style={{ background: accent }} />
+                {status}
               </div>
-            </div>
-
-            <div className={`status ${g.cur === 0 && g.winner == null ? "mine" : ""}`} style={{ marginTop: tw * 0.28 }}>
-              <span className="status-dot" style={{ background: accent }} />
-              {status}
             </div>
           </div>
 
           {/* Hand */}
-          <div className="relative pb-[max(env(safe-area-inset-bottom),6px)]">
-            <Hand
-              hand={myHand}
-              playable={playable}
-              myTurn={myTurn}
-              sel={selIdx}
-              cw={cw}
-              width={size.w}
-              dealing={g.tick === 0}
-              shake={shake}
-              onTap={onTap}
-              onMouseMove={() => {
-                if (sel >= 0) {
-                  mode.current = "mouse";
-                  setSel(-1);
-                }
-              }}
-            />
+          <div className="player-hand-wrap relative pb-[max(env(safe-area-inset-bottom),6px)]">
+            <div className={`local-player-seat ${myTurn && g.winner == null ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[0] }}>
+              <div className="avatar" style={{ background: AV_COLORS[0] }}>
+                {AVATARS[0]}
+              </div>
+              <div className="local-player-meta">
+                <div className="seat-name">{name || PLAYER_NAMES[0]}</div>
+                <div className="seat-count">
+                  <span key={myHand.length} className="count-badge">
+                    {myHand.length}
+                  </span>
+                  {myHand.length === 1 && <span className="uno-tag">UNO</span>}
+                </div>
+              </div>
+            </div>
+            <div className="player-hand-cards" style={{ width: handWidth, marginInline: "auto" }}>
+              <Hand
+                hand={myHand}
+                playable={playable}
+                myTurn={myTurn}
+                sel={selIdx}
+                cw={cw}
+                width={handWidth}
+                dealing={g.tick === 0}
+                shake={shake}
+                onTap={onTap}
+                onMouseMove={() => {
+                  if (sel >= 0) {
+                    mode.current = "mouse";
+                    setSel(-1);
+                  }
+                }}
+              />
+            </div>
           </div>
         </div>
       )}
