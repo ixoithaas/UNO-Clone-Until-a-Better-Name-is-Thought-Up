@@ -727,54 +727,11 @@ button {
   stroke: #fff;
   stroke-width: 7px;
 }
-.picker-wheel-label {
-  pointer-events: none;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 900;
-  paint-order: stroke fill;
-  stroke-linejoin: round;
-  stroke-width: 1.5px;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
 .picker-wheel-rim {
   fill: none;
   stroke: rgba(255, 255, 255, 0.96);
   stroke-width: 4px;
   pointer-events: none;
-}
-.picker-wheel-hub {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  width: 32%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  border: 4px solid #fff;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #392553, #12081f 74%);
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
-  pointer-events: auto;
-}
-.picker-wheel-hub span {
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: clamp(10px, 2.6vw, 14px);
-  font-weight: 900;
-  line-height: 1;
-  text-transform: uppercase;
-}
-.picker-wheel-hub small {
-  color: rgba(255, 255, 255, 0.72);
-  font-size: clamp(7px, 1.7vw, 9px);
-  font-weight: 800;
-  line-height: 1;
 }
 .row-new {
   background: rgba(246, 201, 16, 0.14);
