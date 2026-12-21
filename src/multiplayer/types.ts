@@ -27,10 +27,13 @@ export interface MultiplayerPlayer {
   name: string;
   handCount: number;
   isHost: boolean;
+  isDealer: boolean;
 }
 
 export interface MultiplayerGameState {
   hand: Card[];
+  dealerId: string;
+  chooseColorPending: boolean;
   discard: Card[];
   drawCount: number;
   activeColor: Color;
@@ -63,4 +66,5 @@ export type RoomAction =
   | { type: "leave" }
   | { type: "draw" }
   | { type: "pass" }
+  | { type: "choose-color"; color: Color }
   | { type: "play"; cardId: number; color?: Color };
