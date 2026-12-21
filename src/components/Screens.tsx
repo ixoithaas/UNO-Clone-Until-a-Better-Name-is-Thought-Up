@@ -79,11 +79,13 @@ export function StartScreen({
   name,
   setName,
   onStart,
+  onMultiplayer,
   scores,
 }: {
   name: string;
   setName: (n: string) => void;
   onStart: () => void;
+  onMultiplayer: () => void;
   scores: ScoreEntry[];
 }) {
   const [showHelp, setShowHelp] = useState(false);
@@ -117,6 +119,9 @@ export function StartScreen({
 
         <button className="btn btn-primary w-full text-2xl" autoFocus onClick={onStart}>
           ▶ PLAY
+        </button>
+        <button className="btn btn-ghost w-full text-lg" onClick={onMultiplayer}>
+          👥 MULTIPLAYER
         </button>
 
         <div className="flex w-full gap-2">
