@@ -654,7 +654,10 @@ export default function GameApp() {
             <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} />
             <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} />
             <div className="table-center flex flex-col items-center justify-center" style={{ transform: `translateY(${tw * 0.55}px)` }}>
-              <div className="table-core" style={{ width: tw * tableCoreWidthScale, height: tw * tableCoreHeightScale }}>
+              <div
+                className="table-core"
+                style={{ width: tw * tableCoreWidthScale, height: tw * tableCoreHeightScale, transform: `translateY(${tw * 0.35}px)` }}
+              >
                 {/* direction ring */}
                 <div
                   className="pointer-events-none absolute left-1/2 top-1/2"
