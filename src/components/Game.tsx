@@ -431,6 +431,11 @@ export default function GameApp() {
   const playable = useMemo(() => playableIds(g), [g]);
   const myTurn = screen === "play" && !paused && g.cur === 0 && g.winner == null;
   const selIdx = sel >= myHand.length ? myHand.length - 1 : sel;
+  const handWantExtra = selIdx >= 0 ? cw * 0.8 : 0;
+  const handAvail = Math.max(0, handWidth - cw - 24 - handWantExtra);
+  const handStep = myHand.length > 1 ? Math.min(cw * 0.78, handAvail / (myHand.length - 1)) : 0;
+  const handExtra = selIdx >= 0 ? Math.max(0, Math.min(handWantExtra, cw * 0.85 - handStep)) : 0;
+  const playerHandSpan = myHand.length ? (myHand.length - 1) * handStep + handExtra + cw : 0;
 
   const badTap = useCallback((id: number) => {
     sfx.bad();
@@ -787,7 +792,14 @@ export default function GameApp() {
 
           {/* Hand */}
           <div className="player-hand-wrap relative pb-[max(env(safe-area-inset-bottom),6px)]">
-            <div className={`local-player-seat ${myTurn && g.winner == null ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[0] }}>
+            <div
+              className={`local-player-seat ${myTurn && g.winner == null ? "active" : ""}`}
+              style={{
+                ["--ac" as any]: AV_COLORS[0],
+                left: `calc(50% - ${playerHandSpan / 2 + (small ? 8 : 14)}px)`,
+                transform: "translateX(-100%)",
+              }}
+            >
               <div className="avatar" style={{ background: AV_COLORS[0] }}>
                 {AVATARS[0]}
               </div>
