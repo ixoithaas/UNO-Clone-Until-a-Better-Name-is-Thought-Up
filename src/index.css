@@ -515,6 +515,19 @@ button {
   width: 100%;
   text-align: center;
 }
+.dealer-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(246, 201, 16, 0.5);
+  border-radius: 9999px;
+  padding: 1px 5px;
+  color: #f6c910;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 .seat-name {
   max-width: 100px;
   overflow: hidden;

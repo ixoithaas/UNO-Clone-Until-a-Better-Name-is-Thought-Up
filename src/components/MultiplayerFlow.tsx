@@ -290,7 +290,8 @@ function LiveGame({
 }) {
   const [wildCardId, setWildCardId] = useState<number | null>(null);
   const me = game.players.find((player) => player.id === viewerId);
-  const myTurn = game.currentPlayerId === viewerId && game.winnerId == null;
+  const choosingOpeningColor = game.currentPlayerId === viewerId && game.chooseColorPending && game.winnerId == null;
+  const myTurn = game.currentPlayerId === viewerId && !game.chooseColorPending && game.winnerId == null;
   const hand = useMemo(() => sortHand(game.hand), [game.hand]);
   const playable = useMemo(() => new Set(game.playableIds), [game.playableIds]);
   const cardSize = Math.round(Math.max(52, Math.min(window.innerWidth < 640 ? 76 : 100, window.innerHeight * 0.14)));
@@ -311,7 +312,7 @@ function LiveGame({
       <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Room {room.code}</p>
-          <p className="font-bold">{currentPlayer?.id === viewerId ? "Your turn" : `${currentPlayer?.name ?? "Player"}’s turn`}</p>
+          <p className="font-bold">{choosingOpeningColor ? "Choose the opening colour" : currentPlayer?.id === viewerId ? "Your turn" : `${currentPlayer?.name ?? "Player"}’s turn`}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${connected ? "bg-green-400/15 text-green-200" : "bg-amber-300/15 text-amber-100"}`}>
           {connected ? "LIVE" : "RECONNECTING"}
@@ -324,6 +325,7 @@ function LiveGame({
             <div className="avatar" style={{ background: player.isHost ? "#f6c910" : "#1664d6" }}>{player.name.slice(0, 1).toUpperCase()}</div>
             <span className="max-w-24 truncate text-sm font-bold">{player.name}</span>
             <span className="text-xs text-white/60">{player.handCount} cards · {place}</span>
+            {player.isDealer && <span className="dealer-tag">DEALER</span>}
           </div>
         ))}
       </div>
@@ -379,7 +381,23 @@ function LiveGame({
           <p className="text-xs font-bold">{me?.name ?? "You"}</p>
           <p className="text-xs text-white/60">{hand.length} cards</p>
         </div>
+        {me?.isDealer && <span className="dealer-tag">DEALER</span>}
       </div>
+
+      {choosingOpeningColor && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="rounded-2xl border border-white/20 bg-[#1a0d2e] p-5 shadow-2xl">
+            <h2 className="mb-4 text-center font-display text-2xl text-white">Choose the opening colour</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {COLORS.map((color) => (
+                <button key={color} className="rounded-xl px-3 py-2 font-bold capitalize text-white" style={{ background: COLOR_HEX[color] }} onClick={() => send({ type: "choose-color", color })}>
+                  {color}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {wildCardId != null && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">

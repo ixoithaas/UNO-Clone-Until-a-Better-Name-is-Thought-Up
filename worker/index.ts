@@ -1,6 +1,7 @@
 import {
   COLORS,
   canPlay,
+  chooseGameColor,
   drawTurn,
   newGame,
   passTurn,
@@ -314,6 +315,16 @@ export class RoomDurableObject {
     const seat = room.players.findIndex((player) => player.id === playerId);
     if (seat < 0) return this.sendError(socket, "Your seat is no longer in this room.");
     if (game.winner != null) return this.sendError(socket, "The match is over.");
+
+    if (action.type === "choose-color") {
+      if (game.pendingColorFor !== seat) return this.sendError(socket, "You are not being asked to choose a colour.");
+      if (!isColor(action.color)) return this.sendError(socket, "Choose a valid colour.");
+      room.game = chooseGameColor(game, seat, action.color);
+      await this.saveAndBroadcast(room);
+      return;
+    }
+
+    if (game.pendingColorFor != null) return this.sendError(socket, "Choose a colour before taking your turn.");
     if (game.cur !== seat) return this.sendError(socket, "It is not your turn.");
 
     if (action.type === "draw") {
@@ -385,9 +396,12 @@ export class RoomDurableObject {
       name: player.name,
       handCount: game.hands[index]?.length ?? 0,
       isHost: player.id === room.hostId,
+      isDealer: index === game.dealer,
     }));
     result.game = {
       hand: game.hands[seat] ?? [],
+      dealerId: room.players[game.dealer]?.id ?? "",
+      chooseColorPending: game.pendingColorFor === seat,
       discard: game.discard,
       drawCount: game.draw.length,
       activeColor: game.color,

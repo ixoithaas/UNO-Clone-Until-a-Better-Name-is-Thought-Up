@@ -5,6 +5,7 @@ import {
   PLAYER_NAMES,
   aiStep,
   canPlay,
+  chooseGameColor,
   drawTurn,
   newGame,
   passTurn,
@@ -86,6 +87,7 @@ function OpponentSeat({
   position,
   cardSize,
   compact,
+  dealer,
 }: {
   player: number;
   count: number;
@@ -93,6 +95,7 @@ function OpponentSeat({
   position: OpponentPosition;
   cardSize: number;
   compact: boolean;
+  dealer: boolean;
 }) {
   const visibleCount = Math.min(count, 10);
   const mid = (visibleCount - 1) / 2;
@@ -118,6 +121,7 @@ function OpponentSeat({
             {count === 1 && <span className="uno-tag">UNO</span>}
           </div>
         </div>
+        {dealer && <span className="dealer-tag">DEALER</span>}
       </div>
       <div className={`seat-fan ${position === "top" ? "seat-fan-top" : "seat-fan-side"}`} style={fanStyle}>
         {Array.from({ length: visibleCount }, (_, i) => {
@@ -330,7 +334,7 @@ export default function GameApp() {
     if (g.cur === 0 && prevCur.current !== 0 && g.winner == null && g.tick > 0) sfx.turn();
     prevCur.current = g.cur;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g.tick]);
+  }, [g.tick, matchId]);
 
   useEffect(() => {
     if (!banner) return;
@@ -341,7 +345,7 @@ export default function GameApp() {
   /* ---------- AI ---------- */
   useEffect(() => {
     if (screen !== "play" || paused || g.winner != null || g.cur === 0) return;
-    const delay = g.drew ? 620 : g.tick === 0 ? 900 : 860;
+    const delay = g.drew ? 620 : g.tick <= 1 ? 900 : 860;
     const t = window.setTimeout(() => commit(aiStep(gRef.current)), delay);
     return () => clearTimeout(t);
   }, [g.tick, g.cur, g.winner, g.drew, paused, screen, commit]);
@@ -431,7 +435,7 @@ export default function GameApp() {
   /* ---------- human actions ---------- */
   const myHand = useMemo(() => sortHand(g.hands[0]), [g.hands[0]]);
   const playable = useMemo(() => playableIds(g), [g]);
-  const myTurn = screen === "play" && !paused && g.cur === 0 && g.winner == null;
+  const myTurn = screen === "play" && !paused && g.cur === 0 && g.pendingColorFor !== 0 && g.winner == null;
   const selIdx = sel >= myHand.length ? myHand.length - 1 : sel;
 
   const badTap = useCallback((id: number) => {
@@ -454,7 +458,7 @@ export default function GameApp() {
   const attemptPlay = useCallback(
     (idx: number, keepSel: boolean) => {
       const cur = gRef.current;
-      if (screen !== "play" || paused || picker || cur.cur !== 0 || cur.winner != null) return;
+      if (screen !== "play" || paused || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
       const hand = sortHand(cur.hands[0]);
       const c = hand[idx];
       if (!c) return;
@@ -470,7 +474,7 @@ export default function GameApp() {
 
   const humanDraw = useCallback(() => {
     const cur = gRef.current;
-    if (screen !== "play" || paused || picker || cur.cur !== 0 || cur.winner != null) return;
+    if (screen !== "play" || paused || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
     if (cur.drew) {
       sfx.click();
       commit(passTurn(cur, 0));
@@ -521,7 +525,7 @@ export default function GameApp() {
       return;
     }
     if (screen === "play") {
-      if (picker) return; // picker owns the keyboard
+      if (picker || g.pendingColorFor === 0) return; // the colour picker owns the keyboard
       if (k === "escape" || k === "p") {
         e.preventDefault();
         if (paused) resume();
@@ -582,7 +586,9 @@ export default function GameApp() {
   const status =
     g.winner != null
       ? ""
-      : g.cur === 0
+      : g.pendingColorFor === 0
+        ? "CHOOSE A COLOUR"
+        : g.cur === 0
         ? g.drew
           ? playable.size
             ? "Play it — or pass"
@@ -653,9 +659,9 @@ export default function GameApp() {
 
           {/* Table and opponent seats */}
           <div className="table-arena relative flex min-h-0 flex-1 items-center justify-center">
-            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={compactSeats} />
-            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} />
-            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} />
+            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={compactSeats} dealer={g.dealer === 2} />
+            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} dealer={g.dealer === 1} />
+            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} dealer={g.dealer === 3} />
             <div className="table-center flex flex-col items-center justify-center" style={{ transform: `translateY(${tw * 0.55}px)` }}>
               <div
                 className="table-core"
@@ -808,6 +814,7 @@ export default function GameApp() {
                   {myHand.length === 1 && <span className="uno-tag">UNO</span>}
                 </div>
               </div>
+              {g.dealer === 0 && <span className="dealer-tag">DEALER</span>}
             </div>
             <div className="player-hand-cards" style={{ width: handWidth, marginInline: "auto", paddingBottom: 48 }}>
               <Hand
@@ -817,7 +824,7 @@ export default function GameApp() {
                 sel={selIdx}
                 cw={cw}
                 width={handWidth}
-                dealing={g.tick === 0}
+                dealing={g.tick === 1}
                 shake={shake}
                 onTap={onTap}
                 onMouseMove={() => {
@@ -893,11 +900,14 @@ export default function GameApp() {
           </div>
         ))}
 
-      {picker && screen === "play" && !paused && (
+      {(picker || g.pendingColorFor === 0) && screen === "play" && !paused && (
         <ColorPicker
           onPick={(c) => {
             sfx.click();
-            doPlay(picker, c, true);
+            if (g.pendingColorFor === 0) {
+              setSel(-1);
+              commit(chooseGameColor(gRef.current, 0, c));
+            } else if (picker) doPlay(picker, c, true);
           }}
         />
       )}

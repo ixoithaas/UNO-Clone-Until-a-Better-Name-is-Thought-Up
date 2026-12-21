@@ -22,6 +22,8 @@ export type GEvent =
 
 export interface Game {
   hands: Card[][];
+  dealer: number;
+  pendingColorFor: number | null;
   draw: Card[];
   discard: Card[];
   cur: number;
@@ -124,38 +126,65 @@ export function newGame(playerCount = 4): Game {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 4) {
     throw new RangeError("A game needs between two and four players.");
   }
-  for (;;) {
-    const deck = buildDeck();
-    const hands: Card[][] = Array.from({ length: playerCount }, () => []);
-    for (let i = 0; i < 7; i++) for (let p = 0; p < playerCount; p++) hands[p].push(deck.pop()!);
-    let si = deck.findIndex((c) => c.kind === "num");
-    const start = deck.splice(si, 1)[0];
-    const top = start;
-    // Make sure the human has a lively opening hand.
-    const playable = hands[0].filter((c) => canPlay(c, top, start.color as Color)).length;
-    if (playable < 2 || playable > 5) continue;
-    return {
-      hands,
-      draw: deck,
-      discard: [start],
-      cur: 0,
-      dir: 1,
-      color: start.color as Color,
-      drew: false,
-      drewId: null,
-      score: 0,
-      combo: 0,
-      bestCombo: 0,
-      played: 0,
-      turns: 0,
-      turnStart: Date.now(),
-      lastBy: -1,
-      winner: null,
-      bonus: 0,
-      tick: 0,
-      events: [],
-    };
+
+  const deck = buildDeck();
+  const hands: Card[][] = Array.from({ length: playerCount }, () => []);
+  for (let i = 0; i < 7; i++) for (let p = 0; p < playerCount; p++) hands[p].push(deck.pop()!);
+
+  const dealer = Math.floor(Math.random() * playerCount);
+  const firstPlayer = (dealer + 1) % playerCount;
+  const openingCard = deck.pop()!;
+  const game: Game = {
+    hands,
+    dealer,
+    pendingColorFor: null,
+    draw: deck,
+    discard: [openingCard],
+    cur: firstPlayer,
+    dir: 1,
+    color: openingCard.color === "wild" ? COLORS[0] : openingCard.color,
+    drew: false,
+    drewId: null,
+    score: 0,
+    combo: 0,
+    bestCombo: 0,
+    played: 0,
+    turns: 0,
+    turnStart: Date.now(),
+    lastBy: -1,
+    winner: null,
+    bonus: 0,
+    tick: 1,
+    events: [],
+  };
+
+  switch (openingCard.kind) {
+    case "rev":
+      game.dir = -1;
+      game.cur = dealer;
+      game.events.push({ t: "reverse" });
+      break;
+    case "skip":
+      game.cur = nextIdx(game, firstPlayer);
+      game.events.push({ t: "skip", who: firstPlayer });
+      break;
+    case "d2":
+      drawCards(game, firstPlayer, 2, true);
+      game.cur = nextIdx(game, firstPlayer);
+      game.events.push({ t: "skip", who: firstPlayer });
+      break;
+    case "w4":
+      drawCards(game, firstPlayer, 4, true);
+      game.cur = nextIdx(game, firstPlayer);
+      game.pendingColorFor = game.cur;
+      game.events.push({ t: "skip", who: firstPlayer });
+      break;
+    case "wild":
+      game.pendingColorFor = firstPlayer;
+      break;
   }
+
+  return game;
 }
 
 function clone(g: Game): Game {
@@ -167,6 +196,16 @@ function clone(g: Game): Game {
     events: [],
     tick: g.tick + 1,
   };
+}
+
+export function chooseGameColor(g0: Game, who: number, color: Color): Game {
+  if (g0.pendingColorFor !== who) return g0;
+  const g = clone(g0);
+  g.color = color;
+  g.pendingColorFor = null;
+  g.events.push({ t: "color", color });
+  g.turnStart = Date.now();
+  return g;
 }
 
 function nextIdx(g: Game, from: number, steps = 1): number {
@@ -305,6 +344,7 @@ export function chooseColor(hand: Card[]): Color {
 export function aiStep(g: Game): Game {
   const who = g.cur;
   const hand = g.hands[who];
+  if (g.pendingColorFor === who) return chooseGameColor(g, who, chooseColor(hand));
   const top = topCard(g);
   const playable = hand.filter((c) => canPlay(c, top, g.color));
   if (playable.length === 0) {
