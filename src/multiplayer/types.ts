@@ -1,0 +1,66 @@
+import type { Card, Color } from "../game/logic";
+
+export interface MultiplayerSession {
+  roomCode: string;
+  playerId: string;
+  token: string;
+}
+
+export interface LobbyPlayer {
+  id: string;
+  name: string;
+  ready: boolean;
+  connected: boolean;
+  isHost: boolean;
+}
+
+export interface PublicRoom {
+  code: string;
+  hostId: string;
+  maxPlayers: number;
+  status: "lobby" | "playing" | "finished";
+  players: LobbyPlayer[];
+}
+
+export interface MultiplayerPlayer {
+  id: string;
+  name: string;
+  handCount: number;
+  isHost: boolean;
+}
+
+export interface MultiplayerGameState {
+  hand: Card[];
+  discard: Card[];
+  drawCount: number;
+  activeColor: Color;
+  currentPlayerId: string;
+  direction: 1 | -1;
+  drawn: boolean;
+  drawnCardId: number | null;
+  playableIds: number[];
+  winnerId: string | null;
+  players: MultiplayerPlayer[];
+  turn: number;
+}
+
+export interface RoomSnapshot {
+  type: "snapshot";
+  room: PublicRoom;
+  viewerId: string;
+  game?: MultiplayerGameState;
+}
+
+export interface CreateRoomResponse {
+  session: MultiplayerSession;
+  snapshot: RoomSnapshot;
+}
+
+export type RoomAction =
+  | { type: "ready"; ready: boolean }
+  | { type: "set-max-players"; maxPlayers: number }
+  | { type: "start" }
+  | { type: "leave" }
+  | { type: "draw" }
+  | { type: "pass" }
+  | { type: "play"; cardId: number; color?: Color };

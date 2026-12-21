@@ -30,7 +30,13 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Check application types
+        run: npm run typecheck
+      - name: Check Worker types
+        run: npm run worker:typecheck
       - name: Build site
+        env:
+          VITE_MULTIPLAYER_API_URL: ${{ vars.VITE_MULTIPLAYER_API_URL }}
         run: npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v5

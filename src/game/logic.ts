@@ -120,11 +120,14 @@ export function playableIds(g: Game, who = 0): Set<number> {
   return new Set(g.hands[who].filter((c) => canPlay(c, top, g.color)).map((c) => c.id));
 }
 
-export function newGame(): Game {
+export function newGame(playerCount = 4): Game {
+  if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 4) {
+    throw new RangeError("A game needs between two and four players.");
+  }
   for (;;) {
     const deck = buildDeck();
-    const hands: Card[][] = [[], [], [], []];
-    for (let i = 0; i < 7; i++) for (let p = 0; p < 4; p++) hands[p].push(deck.pop()!);
+    const hands: Card[][] = Array.from({ length: playerCount }, () => []);
+    for (let i = 0; i < 7; i++) for (let p = 0; p < playerCount; p++) hands[p].push(deck.pop()!);
     let si = deck.findIndex((c) => c.kind === "num");
     const start = deck.splice(si, 1)[0];
     const top = start;
@@ -167,7 +170,8 @@ function clone(g: Game): Game {
 }
 
 function nextIdx(g: Game, from: number, steps = 1): number {
-  return (((from + g.dir * steps) % 4) + 4) % 4;
+  const playerCount = g.hands.length;
+  return (((from + g.dir * steps) % playerCount) + playerCount) % playerCount;
 }
 
 function drawCards(g: Game, who: number, n: number, forced: boolean): Card | null {

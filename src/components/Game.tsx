@@ -22,6 +22,7 @@ import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
 import { ColorPicker, OverScreen, PauseScreen, StartScreen } from "./Screens";
+import { MultiplayerFlow } from "./MultiplayerFlow";
 
 type Screen = "menu" | "play" | "over";
 
@@ -146,6 +147,7 @@ function OpponentSeat({
 
 export default function GameApp() {
   const [screen, setScreen] = useState<Screen>("menu");
+  const [showMultiplayer, setShowMultiplayer] = useState(false);
   const [paused, setPaused] = useState(false);
   const [g, setG] = useState<Game>(() => newGame());
   const [name, setNameState] = useState(() => getName());
@@ -927,8 +929,12 @@ export default function GameApp() {
           name={name}
           setName={setNameState}
           onStart={startMatch}
+          onMultiplayer={() => setShowMultiplayer(true)}
           scores={scores}
         />
+      )}
+      {screen === "menu" && showMultiplayer && (
+        <MultiplayerFlow name={name} onBack={() => setShowMultiplayer(false)} />
       )}
       {screen === "menu" && scores.length > 0 && (
         <button
