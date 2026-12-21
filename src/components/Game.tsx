@@ -188,7 +188,7 @@ export default function GameApp() {
   const tw = cw;
   const tableCoreWidthScale = small ? 2.4 : 6.2;
   const tableCoreHeightScale = small ? 3 : 5.4;
-  const ringWidthScale = small ? 3.4 : 6;
+  const ringWidthScale = small ? 4.6 : 8;
   const ringHeightScale = small ? 2.5 : 2.8;
   const pileGap = tw * 0.22;
   const handGutter = small ? 54 : clamp(size.w * 0.12, 120, 170);
