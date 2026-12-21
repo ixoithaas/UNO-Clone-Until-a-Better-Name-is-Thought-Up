@@ -188,7 +188,9 @@ export default function GameApp() {
   const tw = cw;
   const tableCoreWidthScale = small ? 2.4 : 6.2;
   const tableCoreHeightScale = small ? 3 : 5.4;
-  const ringScale = small ? 2.6 : 5.4;
+  const ringWidthScale = small ? 3.4 : 6;
+  const ringHeightScale = small ? 3 : 4.6;
+  const pileGap = tw * 0.08;
   const handGutter = small ? 54 : clamp(size.w * 0.12, 120, 170);
   const handWidth = Math.max(0, size.w - handGutter * 2);
 
@@ -656,7 +658,13 @@ export default function GameApp() {
                 {/* direction ring */}
                 <div
                   className="pointer-events-none absolute left-1/2 top-1/2"
-                  style={{ width: tw * ringScale, height: tw * ringScale, marginLeft: -(tw * ringScale) / 2, marginTop: -(tw * ringScale) / 2, transform: g.dir === 1 ? "none" : "scaleX(-1)" }}
+                  style={{
+                    width: tw * ringWidthScale,
+                    height: tw * ringHeightScale,
+                    marginLeft: -(tw * ringWidthScale) / 2 - tw * 0.5 - pileGap / 2,
+                    marginTop: -(tw * ringHeightScale) / 2,
+                    transform: g.dir === 1 ? "none" : "scaleX(-1)",
+                  }}
                 >
                   <svg viewBox="0 0 100 100" className="ring-spin h-full w-full" fill="none" stroke={accent} strokeWidth="1.6" strokeLinecap="round" opacity="0.55">
                     <path d="M50 6 A44 44 0 0 1 94 50" />
@@ -674,7 +682,7 @@ export default function GameApp() {
                     height: tw * 1.5,
                     left: "50%",
                     top: "50%",
-                    translate: small ? `${-tw * 1.7}px ${-tw * 1.8}px` : `${-tw * 3.05}px ${-tw * 2.45}px`,
+                    translate: `${-tw * 1.5 - pileGap}px ${-tw * 0.75}px`,
                   }}
                   onClick={() => {
                     mode.current = mode.current === "kbd" ? "mouse" : mode.current;
