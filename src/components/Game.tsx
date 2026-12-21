@@ -42,6 +42,7 @@ const AV_COLORS = ["#f6c910", "#e5312b", "#1664d6", "#2fa62b"];
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const isColor = (value: unknown): value is Color => COLORS.some((color) => color === value);
 
 function Score({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -833,7 +834,10 @@ export default function GameApp() {
       {fx
         .filter((f) => f.kind === "color-wheel")
         .map((f) => {
-          const selectedIndex = COLORS.indexOf(f.color);
+          const color: unknown = f.color;
+          if (!isColor(color)) return null;
+
+          const selectedIndex = COLORS.indexOf(color);
           const sliceCenter = ((selectedIndex + 0.5) * 360) / COLORS.length;
           const wheelEnd = 360 * 3 + 360 - sliceCenter;
           return (
@@ -841,7 +845,7 @@ export default function GameApp() {
               key={f.id}
               className="color-wheel-effect"
               style={{
-                ["--selected-color" as any]: COLOR_HEX[f.color],
+                ["--selected-color" as any]: COLOR_HEX[color],
                 ["--wheel-end" as any]: `${wheelEnd}deg`,
               }}
               aria-hidden="true"
@@ -852,7 +856,7 @@ export default function GameApp() {
                 <div className="color-wheel-pointer" />
                 <div className="color-wheel" />
                 <div className="color-wheel-center">
-                  <span>{f.color}</span>
+                  <span>{color}</span>
                   <small>NEW COLOUR</small>
                 </div>
               </div>
