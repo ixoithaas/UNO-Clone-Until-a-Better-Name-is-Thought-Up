@@ -188,8 +188,8 @@ export default function GameApp() {
   const tw = cw;
   const tableCoreWidthScale = small ? 2.4 : 6.2;
   const tableCoreHeightScale = small ? 3 : 5.4;
-  const ringWidthScale = small ? 4.6 : 8;
-  const ringHeightScale = small ? 2.5 : 2.8;
+  const ringWidthScale = small ? 4.4 : 5.8;
+  const ringHeightScale = small ? 3 : 3.8;
   const pileGap = tw * 0.22;
   const handGutter = small ? 54 : clamp(size.w * 0.12, 120, 170);
   const handWidth = Math.max(0, size.w - handGutter * 2);
@@ -661,7 +661,7 @@ export default function GameApp() {
                   style={{
                     width: tw * ringWidthScale,
                     height: tw * ringHeightScale,
-                    marginLeft: -(tw * ringWidthScale) / 2 - tw * 0.5 - pileGap / 2,
+                    marginLeft: -(tw * ringWidthScale) / 2,
                     marginTop: -(tw * ringHeightScale) / 2,
                     transform: g.dir === 1 ? "none" : "scaleX(-1)",
                   }}
@@ -682,7 +682,7 @@ export default function GameApp() {
                     height: tw * 1.5,
                     left: "50%",
                     top: "50%",
-                    translate: `${-tw * 1.5 - pileGap}px ${-tw * 0.75}px`,
+                    translate: `${-tw - pileGap / 2}px ${-tw * 0.75}px`,
                   }}
                   onClick={() => {
                     mode.current = mode.current === "kbd" ? "mouse" : mode.current;
@@ -716,7 +716,7 @@ export default function GameApp() {
                 {/* discard pile */}
                 <div
                   className="pile-wrap discard-pile"
-                  style={{ width: tw, height: tw * 1.5, left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
+                  style={{ width: tw, height: tw * 1.5, left: "50%", top: "50%", translate: `${pileGap / 2}px ${-tw * 0.75}px` }}
                 >
                   <div className="pile-glow" style={{ boxShadow: `0 0 ${tw * 0.5}px ${tw * 0.12}px ${accent}` }} />
                   {discardShown.map((c) => {
