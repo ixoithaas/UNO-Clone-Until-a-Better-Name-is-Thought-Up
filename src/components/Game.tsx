@@ -95,14 +95,11 @@ function OpponentSeat({
   const visibleCount = Math.min(count, 10);
   const mid = (visibleCount - 1) / 2;
   const cardStep = cardSize * (position === "top" ? 0.35 : compact ? 0.14 : 0.28);
-  const fanSpan =
-    position === "top" || !compact
-      ? cardSize + Math.max(0, visibleCount - 1) * cardStep
-      : cardSize * 1.5 + Math.max(0, visibleCount - 1) * cardStep;
+  const fanSpan = cardSize + Math.max(0, visibleCount - 1) * cardStep;
   const fanStyle =
-    position === "top" || !compact
+    position === "top"
       ? { width: fanSpan, height: cardSize * 1.65 }
-      : { width: cardSize * 1.2, height: fanSpan };
+      : { width: cardSize * 1.5, height: fanSpan };
 
   return (
     <div className={`opponent-seat seat-${position} ${active ? "active" : ""}`} style={{ ["--ac" as any]: AV_COLORS[player] }}>
@@ -122,7 +119,6 @@ function OpponentSeat({
       </div>
       <div className={`seat-fan ${position === "top" ? "seat-fan-top" : "seat-fan-side"}`} style={fanStyle}>
         {Array.from({ length: visibleCount }, (_, i) => {
-          const sideAngle = (position === "left" ? -1 : 1) * (compact ? 8 - i * 1.4 : 12 - i * 1.7);
           const topAngle = (i - mid) * 1.5;
           return (
             <div
@@ -131,17 +127,11 @@ function OpponentSeat({
               style={
                 position === "top"
                   ? { left: i * cardStep, top: Math.abs(i - mid) * cardSize * 0.045, transform: `rotate(${topAngle}deg)` }
-                  : compact
-                    ? {
-                        left: (position === "left" ? i : visibleCount - 1 - i) * cardSize * 0.02,
-                        top: i * cardStep - cardSize * 0.25,
-                        transform: `rotate(${sideAngle}deg)`,
-                      }
-                    : {
-                        left: (position === "left" ? i : visibleCount - 1 - i) * cardStep,
-                        top: Math.abs(i - mid) * cardSize * 0.045,
-                        transform: `rotate(${sideAngle}deg)`,
-                      }
+                  : {
+                      left: cardSize * 0.25,
+                      top: i * cardStep - cardSize * 0.25,
+                      transform: `rotate(${position === "left" ? -90 : 90}deg)`,
+                    }
               }
             >
               <CardBack size={cardSize} />
@@ -196,7 +186,7 @@ export default function GameApp() {
   const compactSeats = size.w < 900;
   const cw = Math.round(clamp(Math.min(size.h * 0.105, small ? size.w * 0.14 : 120), 44, 104));
   const tw = cw;
-  const tableCoreWidthScale = small ? 3 : 6.2;
+  const tableCoreWidthScale = small ? 2.4 : 6.2;
   const tableCoreHeightScale = small ? 3 : 5.4;
   const ringScale = small ? 2.6 : 5.4;
   const handGutter = small ? 54 : clamp(size.w * 0.12, 120, 170);
