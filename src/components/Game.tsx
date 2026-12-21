@@ -778,7 +778,10 @@ export default function GameApp() {
                 </div>
               </div>
 
-              <div className={`status ${g.cur === 0 && g.winner == null ? "mine" : ""}`} style={{ marginTop: tw * 0.28 }}>
+              <div
+                className={`status ${g.cur === 0 && g.winner == null ? "mine" : ""}`}
+                style={{ marginTop: tw * 0.28, transform: `translateY(-${tw * 0.1}px)` }}
+              >
                 <span className="status-dot" style={{ background: accent }} />
                 {status}
               </div>
