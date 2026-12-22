@@ -289,6 +289,22 @@ function LiveGame({
   error: string;
 }) {
   const [wildCardId, setWildCardId] = useState<number | null>(null);
+  const [visibleNotice, setVisibleNotice] = useState<{ id: number; text: string; color: string } | null>(null);
+  const lastNoticeId = useRef<number | null>(null);
+
+  useEffect(() => {
+    const notice = game.notice;
+    if (!notice || lastNoticeId.current === notice.id) return;
+    lastNoticeId.current = notice.id;
+    const nextNotice = notice.kind === "reverse"
+      ? { id: notice.id, text: "REVERSE!", color: "#1664d6" }
+      : { id: notice.id, text: `+${notice.count}`, color: "#e5312b" };
+    setVisibleNotice(nextNotice);
+    window.setTimeout(() => {
+      setVisibleNotice((current) => current?.id === notice.id ? null : current);
+    }, 1400);
+  }, [game.notice]);
+
   const me = game.players.find((player) => player.id === viewerId);
   const choosingOpeningColor = game.currentPlayerId === viewerId && game.chooseColorPending && game.winnerId == null;
   const myTurn = game.currentPlayerId === viewerId && !game.chooseColorPending && game.winnerId == null;
@@ -309,6 +325,11 @@ function LiveGame({
 
   return (
     <div className="pop-in my-auto flex w-full flex-col items-center gap-4 py-4">
+      {visibleNotice && (
+        <div className="banner pointer-events-none fixed inset-x-0 top-[36%] z-[80]" style={{ position: "fixed" }}>
+          <div className="banner-text" style={{ ["--bc" as any]: visibleNotice.color }}>{visibleNotice.text}</div>
+        </div>
+      )}
       <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Room {room.code}</p>

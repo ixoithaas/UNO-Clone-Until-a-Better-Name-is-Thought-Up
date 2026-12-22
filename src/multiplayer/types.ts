@@ -30,8 +30,13 @@ export interface MultiplayerPlayer {
   isDealer: boolean;
 }
 
+export type MultiplayerNotice =
+  | { id: number; kind: "draw-penalty"; count: number }
+  | { id: number; kind: "reverse" };
+
 export interface MultiplayerGameState {
   hand: Card[];
+  notice: MultiplayerNotice | null;
   dealerId: string;
   chooseColorPending: boolean;
   discard: Card[];

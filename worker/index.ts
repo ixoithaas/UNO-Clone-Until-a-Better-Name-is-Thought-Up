@@ -398,8 +398,15 @@ export class RoomDurableObject {
       isHost: player.id === room.hostId,
       isDealer: index === game.dealer,
     }));
+    const forcedDraw = game.events.find((event) => event.t === "draw" && event.forced);
+    const notice = forcedDraw?.t === "draw" && room.players[forcedDraw.who]?.id === viewerId
+      ? { id: game.tick, kind: "draw-penalty" as const, count: forcedDraw.count }
+      : game.events.some((event) => event.t === "reverse")
+        ? { id: game.tick, kind: "reverse" as const }
+        : null;
     result.game = {
       hand: game.hands[seat] ?? [],
+      notice,
       dealerId: room.players[game.dealer]?.id ?? "",
       chooseColorPending: game.pendingColorFor === seat,
       discard: game.discard,
