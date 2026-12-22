@@ -247,7 +247,7 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
                 {MAX_PLAYERS.filter((count) => count >= room.players.length).map((count) => <option key={count} value={count}>{count} players</option>)}
               </select>
               <div className="rounded-2xl border border-white/10 bg-black/25 p-4">
-                <p className="font-bold text-white/90">Classic Wild Rush</p>
+                <p className="font-bold text-white/90">Classic Crazy Power Rush</p>
                 <p className="mt-1 text-xs leading-relaxed text-white/50">Seven cards each · match colour, number, or symbol · first player to empty their hand wins.</p>
               </div>
               <p className="mt-4 text-xs text-white/40">Players: {room.players.length} / {room.maxPlayers}</p>
