@@ -755,7 +755,6 @@ export default function GameApp() {
                       </div>
                     );
                   })}
-                  <div className="color-dot" style={{ background: accent }} />
                   {fx
                     .filter((f) => f.kind === "burst" || f.kind === "score")
                     .map((f) =>
