@@ -917,32 +917,22 @@ button {
   position: relative;
   display: grid;
   place-items: center;
-  width: 250px;
-  height: 180px;
+  width: 100%;
+  min-height: 72px;
   animation: floaty 3s ease-in-out infinite;
-}
-.logo-oval {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #ff5a4f, #d6221c 60%, #a31510);
-  border: 8px solid #fff;
-  transform: rotate(-14deg);
-  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.4), 0 0 50px rgba(229, 49, 43, 0.5);
 }
 .logo-text {
   position: relative;
+  white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 66px;
-  line-height: 0.88;
-  font-style: italic;
+  font-size: clamp(32px, 9vw, 52px);
+  line-height: 1;
   text-align: center;
   color: #f6c910;
-  -webkit-text-stroke: 10px #14081f;
+  -webkit-text-stroke: 3px #000;
   paint-order: stroke fill;
-  transform: rotate(-8deg);
-  filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.45));
 }
 
 /* ---------- keyframes ---------- */
@@ -1300,13 +1290,6 @@ button {
   .local-player-seat .seat-count {
     justify-content: flex-start;
     margin-top: 2px;
-  }
-  .logo {
-    width: 220px;
-    height: 160px;
-  }
-  .logo-text {
-    font-size: 58px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
