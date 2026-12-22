@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { COLORS, COLOR_HEX, type Color, type Game } from "../game/logic";
+import { sanitizePlayerName } from "../game/names";
 import type { ScoreEntry } from "../game/storage";
 import { Card } from "./Card";
 
@@ -103,8 +104,8 @@ export function StartScreen({
           <label className="mb-1 block text-[11px] font-bold uppercase tracking-widest text-white/50">Your name</label>
           <input
             value={name}
-            maxLength={12}
-            onChange={(e) => setName(e.target.value)}
+            maxLength={16}
+            onChange={(e) => setName(sanitizePlayerName(e.target.value))}
             onKeyDown={(e) => {
               if (e.key === "Enter") onStart();
             }}

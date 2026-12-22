@@ -12,6 +12,7 @@ import {
   type Color,
   type Game,
 } from "../src/game/logic";
+import { normalizePlayerName } from "../src/game/names";
 
 interface Env {
   ROOMS: DurableObjectNamespace;
@@ -73,9 +74,7 @@ function makeCode(): string {
 }
 
 function cleanName(value: unknown): string {
-  if (typeof value !== "string") return "Player";
-  const name = value.replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 12);
-  return name || "Player";
+  return normalizePlayerName(value);
 }
 
 function validMaxPlayers(value: unknown): value is number {

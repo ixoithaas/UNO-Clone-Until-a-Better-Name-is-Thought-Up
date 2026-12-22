@@ -19,6 +19,7 @@ import {
   type GEvent,
 } from "../game/logic";
 import { addScore, clearScores, getMuted, getName, loadScores, setMutedStore, setName as storeName, type ScoreEntry } from "../game/storage";
+import { sanitizePlayerName } from "../game/names";
 import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
@@ -153,7 +154,7 @@ export default function GameApp() {
   const [showMultiplayer, setShowMultiplayer] = useState(false);
   const [paused, setPaused] = useState(false);
   const [g, setG] = useState<Game>(() => newGame());
-  const [name, setNameState] = useState(() => getName());
+  const [name, setNameState] = useState(() => sanitizePlayerName(getName()));
   const [muted, setMutedState] = useState(() => getMuted());
   const [scores, setScores] = useState<ScoreEntry[]>(() => loadScores());
   const [result, setResult] = useState<{ id: string; rank: number }>({ id: "", rank: 0 });
@@ -366,7 +367,7 @@ export default function GameApp() {
     const t = window.setTimeout(() => {
       const entry: ScoreEntry = {
         id: `${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-        name: (name || "Player").trim() || "Player",
+        name: sanitizePlayerName(name) || "Player",
         score: g.score,
         win: g.winner === 0,
         left: g.hands[0].length,
@@ -386,7 +387,7 @@ export default function GameApp() {
   const startMatch = useCallback(() => {
     unlock();
     sfx.click();
-    const n = (name || "Player").trim() || "Player";
+    const n = sanitizePlayerName(name) || "Player";
     setNameState(n);
     storeName(n);
     const ng = newGame();
