@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { COLORS, COLOR_HEX, type Color, type Game } from "../game/logic";
 import { sanitizePlayerName } from "../game/names";
 import type { ScoreEntry } from "../game/storage";
@@ -105,9 +105,6 @@ export function StartScreen({
             value={name}
             maxLength={16}
             onChange={(e) => setName(sanitizePlayerName(e.target.value))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onStart();
-            }}
             placeholder="Player"
             className="w-full rounded-xl border-2 border-white/20 bg-black/40 px-4 py-3 text-lg font-bold text-white outline-none transition focus:border-yellow-300"
           />
@@ -135,7 +132,6 @@ export function StartScreen({
             <ul className="mb-3 space-y-1 text-white/75">
               <li>⊘ Skip · ⇄ Reverse · +2 Draw two · ★ Wild · +4 Wild draw four</li>
             </ul>
-            <Controls />
           </div>
         )}
 
@@ -144,40 +140,6 @@ export function StartScreen({
           <ScoreTable scores={scores} limit={5} />
         </div>
       </div>
-    </div>
-  );
-}
-
-export function Controls() {
-  const k = "rounded bg-white/15 px-1.5 py-0.5 text-xs font-bold text-white";
-  return (
-    <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-white/80">
-      <span>
-        <span className={k}>←</span> <span className={k}>→</span>
-      </span>
-      <span>Select a card</span>
-      <span>
-        <span className={k}>Enter</span> <span className={k}>Space</span>
-      </span>
-      <span>Play selected card</span>
-      <span>
-        <span className={k}>D</span> <span className={k}>↓</span>
-      </span>
-      <span>Draw / pass</span>
-      <span>
-        <span className={k}>1–9</span> <span className={k}>0</span>
-      </span>
-      <span>Pick a wild colour (0 = tenth)</span>
-      <span>
-        <span className={k}>Esc</span> <span className={k}>P</span>
-      </span>
-      <span>Pause</span>
-      <span>
-        <span className={k}>M</span>
-      </span>
-      <span>Mute</span>
-      <span className="text-yellow-200">Touch</span>
-      <span>Tap a card to play it · tap the deck to draw</span>
     </div>
   );
 }
@@ -212,9 +174,6 @@ export function PauseScreen({
           <button className="btn btn-ghost" onClick={onQuit}>
             ⌂ Quit to menu
           </button>
-        </div>
-        <div className="mt-5 border-t border-white/10 pt-4 text-sm">
-          <Controls />
         </div>
       </div>
     </div>
@@ -310,26 +269,6 @@ function colorWheelSlicePath(index: number) {
 
 export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
   const [idx, setIdx] = useState(0);
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      let handled = true;
-      if (k >= "1" && k <= "9") onPick(COLORS[Number(k) - 1]);
-      else if (k === "0") onPick(COLORS[COLORS.length - 1]);
-      else if (k === "r") onPick("red");
-      else if (k === "y") onPick("yellow");
-      else if (k === "g") onPick("green");
-      else if (k === "b") onPick("blue");
-      else handled = false;
-      if (handled) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("keydown", h, true);
-    return () => window.removeEventListener("keydown", h, true);
-  }, [onPick]);
-
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4">
       <div className="pop-in my-auto w-full max-w-[420px] text-center">
@@ -337,7 +276,6 @@ export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
         <div className="picker-wheel-stage">
           <svg className="picker-wheel-disc" viewBox="0 0 280 280" role="group" aria-label="Choose a colour">
             {COLORS.map((c, i) => {
-              const key = i === COLORS.length - 1 ? "0" : String(i + 1);
               return (
                 <path
                   key={c}
@@ -349,7 +287,7 @@ export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
                   strokeLinejoin="round"
                   role="button"
                   tabIndex={0}
-                  aria-label={`Choose ${c} colour, key ${key}`}
+                  aria-label={`Choose ${c} colour`}
                   aria-pressed={i === idx}
                   onMouseEnter={() => setIdx(i)}
                   onFocus={() => setIdx(i)}

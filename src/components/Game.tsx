@@ -171,7 +171,6 @@ export default function GameApp() {
   gRef.current = g;
   const fxId = useRef(1);
   const rootRef = useRef<HTMLDivElement>(null);
-  const mode = useRef<"kbd" | "touch" | "mouse">("mouse");
   const prevCur = useRef(0);
 
   /* ---------- sizing ---------- */
@@ -482,15 +481,10 @@ export default function GameApp() {
     }
     const n = drawTurn(cur, 0);
     commit(n);
-    if (mode.current === "kbd" && n.drewId != null) {
-      const idx = sortHand(n.hands[0]).findIndex((c) => c.id === n.drewId);
-      setSel(idx);
-    }
   }, [screen, paused, picker, commit]);
 
   const onTap = useCallback(
     (idx: number, pointer: string) => {
-      mode.current = pointer === "mouse" ? "mouse" : "touch";
       if (pointer === "mouse") return attemptPlay(idx, false);
       const hand = sortHand(gRef.current.hands[0]);
       const n = hand.length;
@@ -503,81 +497,6 @@ export default function GameApp() {
     },
     [attemptPlay, size.w, cw, sel]
   );
-
-  // keep keyboard selection sensible
-  useEffect(() => {
-    if (mode.current !== "kbd" || !myTurn) return;
-    if (sel < 0 || sel >= myHand.length) {
-      const i = myHand.findIndex((c) => playable.has(c.id));
-      setSel(i >= 0 ? i : 0);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g.tick, myTurn]);
-
-  /* ---------- keyboard ---------- */
-  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  keyRef.current = (e: KeyboardEvent) => {
-    const tag = (e.target as HTMLElement)?.tagName;
-    if (tag === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase();
-    if (k === "m") {
-      setMutedState((m) => !m);
-      return;
-    }
-    if (screen === "play") {
-      if (picker || g.pendingColorFor === 0) return; // the colour picker owns the keyboard
-      if (k === "escape" || k === "p") {
-        e.preventDefault();
-        if (paused) resume();
-        else pause();
-        return;
-      }
-      if (paused) {
-        if (k === "r") startMatch();
-        return;
-      }
-      if (g.winner != null) return;
-      if (k === "arrowleft" || k === "arrowright") {
-        e.preventDefault();
-        mode.current = "kbd";
-        const dir = k === "arrowleft" ? -1 : 1;
-        const n = myHand.length;
-        if (!n) return;
-        let i = selIdx < 0 ? (dir > 0 ? -1 : n) : selIdx;
-        let found = -1;
-        for (let s = 1; s <= n; s++) {
-          const j = i + dir * s;
-          if (j < 0 || j >= n) break;
-          if (!myTurn || playable.has(myHand[j].id)) {
-            found = j;
-            break;
-          }
-        }
-        if (found < 0) found = clamp(i + dir, 0, n - 1);
-        if (found !== selIdx) sfx.click();
-        setSel(found);
-      } else if (k === "enter" || k === " " || k === "arrowup") {
-        e.preventDefault();
-        mode.current = "kbd";
-        if (selIdx < 0) {
-          const i = myHand.findIndex((c) => playable.has(c.id));
-          setSel(i >= 0 ? i : 0);
-        } else attemptPlay(selIdx, true);
-      } else if (k === "d" || k === "arrowdown") {
-        e.preventDefault();
-        mode.current = "kbd";
-        humanDraw();
-      }
-    } else if (screen === "over") {
-      if (k === "r") startMatch();
-      else if (k === "escape") toMenu();
-    }
-  };
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, []);
 
   /* ---------- derived view ---------- */
   const top = topCard(g);
@@ -697,7 +616,6 @@ export default function GameApp() {
                     translate: `${-tw - pileGap / 2}px ${-tw * 0.75}px`,
                   }}
                   onClick={() => {
-                    mode.current = mode.current === "kbd" ? "mouse" : mode.current;
                     humanDraw();
                   }}
                   role="button"
@@ -837,7 +755,6 @@ export default function GameApp() {
                 onTap={onTap}
                 onMouseMove={() => {
                   if (sel >= 0) {
-                    mode.current = "mouse";
                     setSel(-1);
                   }
                 }}
