@@ -23,6 +23,7 @@ export type GEvent =
 export interface Game {
   hands: Card[][];
   dealer: number;
+  scoringPlayer: number | null;
   pendingColorFor: number | null;
   draw: Card[];
   discard: Card[];
@@ -120,9 +121,12 @@ export function playableIds(g: Game, who = 0): Set<number> {
   return new Set(g.hands[who].filter((c) => canPlay(c, top, g.color)).map((c) => c.id));
 }
 
-export function newGame(playerCount = 4): Game {
+export function newGame(playerCount = 4, scoringPlayer: number | null = 0): Game {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 4) {
     throw new RangeError("A game needs between two and four players.");
+  }
+  if (scoringPlayer !== null && (!Number.isInteger(scoringPlayer) || scoringPlayer < 0 || scoringPlayer >= playerCount)) {
+    throw new RangeError("The scoring player must be a seat in this game, or null to disable scoring.");
   }
 
   const deck = buildDeck();
@@ -135,6 +139,7 @@ export function newGame(playerCount = 4): Game {
   const game: Game = {
     hands,
     dealer,
+    scoringPlayer,
     pendingColorFor: null,
     draw: deck,
     discard: [openingCard],
@@ -236,7 +241,7 @@ export function drawTurn(g0: Game, who: number): Game {
   const c = drawCards(g, who, 1, false);
   g.drew = true;
   g.drewId = c ? c.id : null;
-  if (who === 0) g.combo = 0;
+  if (who === g.scoringPlayer) g.combo = 0;
   return g;
 }
 
@@ -272,7 +277,7 @@ export function playCard(g0: Game, who: number, cardId: number, chosen?: Color):
 
   let pts = 0;
   let quick = false;
-  if (who === 0) {
+  if (who === g.scoringPlayer) {
     g.combo++;
     g.bestCombo = Math.max(g.bestCombo, g.combo);
     g.played++;
@@ -287,7 +292,7 @@ export function playCard(g0: Game, who: number, cardId: number, chosen?: Color):
   if (hand.length === 0) {
     g.winner = who;
     let bonus = 0;
-    if (who === 0) {
+    if (who === g.scoringPlayer) {
       bonus = 100 + g.hands.reduce((s, h) => s + h.reduce((a, c) => a + cardPoints(c), 0), 0);
       g.score += bonus;
     }
