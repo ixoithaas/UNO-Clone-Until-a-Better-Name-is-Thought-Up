@@ -61,6 +61,7 @@ function buildDeck(): Card[] {
   const add = (color: Color | "wild", kind: Kind, n = 0) => d.push({ id: uid++, color, kind, n });
   for (const c of COLORS) {
     add(c, "num", 0);
+    add(c, "num", 0);
     for (let n = 1; n <= 9; n++) {
       add(c, "num", n);
       add(c, "num", n);
