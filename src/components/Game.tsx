@@ -735,13 +735,14 @@ export default function GameApp() {
                     const isTop = c.id === top.id;
                     const [fx0, fy0] = isTop ? fromVec(g.lastBy) : [0, 0];
                     const ci = g.discard.indexOf(c);
+                    const isOpeningCard = isTop && ci === lastIdx && g.lastBy === -1;
                     const r = ((c.id * 37) % 21) - 10;
                     const ox = ((c.id * 53) % 13) - 6;
                     const oy = ((c.id * 29) % 11) - 5;
                     return (
                       <div
                         key={c.id}
-                        className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isTop && ci === lastIdx && g.lastBy === -1 ? "opening-deal" : ""}`}
+                        className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isOpeningCard ? "opening-deal" : ""}`}
                         style={{
                           ["--r" as any]: `${r}deg`,
                           ["--ox" as any]: `${ox}px`,
@@ -752,7 +753,14 @@ export default function GameApp() {
                           ["--deal-x" as any]: `${-tw - pileGap}px`,
                         }}
                       >
-                        <Card card={c} size={tw} />
+                        {isOpeningCard ? (
+                          <div className="opening-card-flip" style={{ fontSize: tw }}>
+                            <CardBack size={tw} />
+                            <Card card={c} size={tw} />
+                          </div>
+                        ) : (
+                          <Card card={c} size={tw} />
+                        )}
                       </div>
                     );
                   })}

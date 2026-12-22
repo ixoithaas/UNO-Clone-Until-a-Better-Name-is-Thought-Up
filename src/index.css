@@ -318,7 +318,27 @@ button {
   animation: land 0.46s cubic-bezier(0.18, 0.85, 0.25, 1);
 }
 .pcard.opening-deal {
+  perspective: 800px;
   animation: openingDeal 0.65s cubic-bezier(0.18, 0.85, 0.25, 1) 0.15s backwards;
+}
+.opening-card-flip {
+  position: relative;
+  width: 1em;
+  height: 1.5em;
+  transform-style: preserve-3d;
+  animation: openingFlip 0.5s cubic-bezier(0.2, 0.75, 0.3, 1) 0.8s both;
+}
+.opening-card-flip > .card {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.opening-card-flip > .card:not(.back) {
+  transform: rotateY(180deg);
+}
+.opening-card-flip > .card.back {
+  transform: rotateY(0deg);
 }
 .pile-count {
   position: absolute;
@@ -1054,14 +1074,17 @@ button {
 @keyframes openingDeal {
   from {
     transform: translate(calc(var(--ox) + var(--deal-x)), var(--oy)) rotate(var(--fr)) scale(0.92);
-    opacity: 0.55;
   }
   72% {
     transform: translate(var(--ox), var(--oy)) rotate(var(--r)) scale(1.12);
-    opacity: 1;
   }
   to {
     transform: translate(var(--ox), var(--oy)) rotate(var(--r)) scale(1);
+  }
+}
+@keyframes openingFlip {
+  to {
+    transform: rotateY(180deg);
   }
 }
 @keyframes shakeX {
