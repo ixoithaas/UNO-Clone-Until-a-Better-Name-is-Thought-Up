@@ -165,7 +165,6 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
                   value={roomCode}
                   maxLength={7}
                   onChange={(event) => setRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-                  onKeyDown={(event) => { if (event.key === "Enter" && !pending) void join(); }}
                   placeholder="ROOM CODE"
                   className="min-w-0 flex-1 rounded-xl border border-white/20 bg-black/40 px-3 py-2.5 font-mono text-lg font-black tracking-[0.2em] text-white outline-none placeholder:text-white/25 focus:border-yellow-300"
                 />
