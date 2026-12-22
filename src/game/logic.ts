@@ -70,7 +70,7 @@ function buildDeck(): Card[] {
       for (let copy = 0; copy < 4; copy++) add(c, k);
     }
   }
-  for (let copy = 0; copy < 38; copy++) add("wild", "wild");
+  for (let copy = 0; copy < 32; copy++) add("wild", "wild");
   for (let copy = 0; copy < 28; copy++) add("wild", "w4");
   return shuffle(d);
 }
