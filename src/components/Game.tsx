@@ -35,7 +35,6 @@ interface Fx {
 interface Banner {
   id: number;
   text: string;
-  sub?: string;
   color: string;
 }
 
@@ -219,8 +218,8 @@ export default function GameApp() {
     window.setTimeout(() => setFx((f) => f.filter((x) => !ids.has(x.id))), ttl);
   }, []);
 
-  const showBanner = useCallback((text: string, color = "#f6c910", sub?: string) => {
-    setBanner({ id: fxId.current++, text, color, sub });
+  const showBanner = useCallback((text: string, color = "#f6c910") => {
+    setBanner({ id: fxId.current++, text, color });
   }, []);
 
   const kick = useCallback(() => {
@@ -268,7 +267,7 @@ export default function GameApp() {
         case "skip":
           if (lastKind === "skip") {
             sfx.skip();
-            showBanner("SKIP!", "#f6c910", `${PLAYER_NAMES[e.who]} loses a turn`);
+            showBanner("SKIP!", "#f6c910");
             if (e.who === 0) buzz([30, 40, 30]);
           }
           break;
@@ -279,7 +278,7 @@ export default function GameApp() {
         case "draw":
           if (e.forced) {
             sfx.heavy();
-            showBanner(`+${e.count}`, "#e5312b", `${PLAYER_NAMES[e.who]} draw${e.who === 0 ? "" : "s"} ${e.count}`);
+            showBanner(`+${e.count}`, "#e5312b");
             if (e.who === 0) {
               kick();
               buzz([60, 30, 60]);
@@ -296,7 +295,7 @@ export default function GameApp() {
           break;
         case "uno":
           sfx.uno();
-          showBanner("UNO!", "#e5312b", e.by === 0 ? "One card left!" : `${PLAYER_NAMES[e.by]} is down to one`);
+          showBanner("UNO!", "#e5312b");
           if (e.by !== 0) buzz(30);
           break;
         case "reshuffle":
@@ -851,7 +850,6 @@ export default function GameApp() {
       {banner && screen === "play" && (
         <div key={banner.id} className="banner" style={{ ["--bc" as any]: banner.color }}>
           <div className="banner-text">{banner.text}</div>
-          {banner.sub && <div className="banner-sub">{banner.sub}</div>}
         </div>
       )}
       {fx
