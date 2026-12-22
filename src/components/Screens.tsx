@@ -7,8 +7,7 @@ import { Card } from "./Card";
 export function Logo({ small = false }: { small?: boolean }) {
   return (
     <div className={`logo ${small ? "logo-sm" : ""}`}>
-      <div className="logo-oval" />
-      <div className="logo-text" role="img" aria-label="Crazy Power Rush">CPR</div>
+      <div className="logo-text" role="img" aria-label="Crazy Power Rush">Crazy Power Rush</div>
     </div>
   );
 }
