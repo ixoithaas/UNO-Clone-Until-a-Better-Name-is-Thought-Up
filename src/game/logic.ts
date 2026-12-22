@@ -61,19 +61,17 @@ function buildDeck(): Card[] {
   const add = (color: Color | "wild", kind: Kind, n = 0) => d.push({ id: uid++, color, kind, n });
   for (const c of COLORS) {
     add(c, "num", 0);
+    add(c, "num", 0);
     for (let n = 1; n <= 9; n++) {
       add(c, "num", n);
       add(c, "num", n);
     }
     for (const k of ["skip", "rev", "d2"] as Kind[]) {
-      add(c, k);
-      add(c, k);
+      for (let copy = 0; copy < 4; copy++) add(c, k);
     }
   }
-  for (let i = 0; i < 4; i++) {
-    add("wild", "wild");
-    add("wild", "w4");
-  }
+  for (let copy = 0; copy < 16; copy++) add("wild", "wild");
+  for (let copy = 0; copy < 14; copy++) add("wild", "w4");
   return shuffle(d);
 }
 
