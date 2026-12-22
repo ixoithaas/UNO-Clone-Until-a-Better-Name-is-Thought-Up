@@ -67,11 +67,7 @@ export function CardBack({ size, className = "" }: { size: number; className?: s
     <div className={`card back ${className}`} style={{ fontSize: size }}>
       <div className="card-face">
         <div className="oval" />
-        <span className="sym">
-          WILD
-          <br />
-          RUSH
-        </span>
+        <span className="sym">CPR</span>
         <div className="gloss" />
       </div>
     </div>

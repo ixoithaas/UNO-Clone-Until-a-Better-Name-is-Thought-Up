@@ -33,7 +33,7 @@ For local development against a deployed Worker, copy `.env.example` to `.env.lo
 - Rooms use a seven-character join code and support two to four players.
 - The host chooses room capacity; guests can mark themselves ready; only the host can start.
 - Each game randomly selects a virtual dealer. The opening card determines the first turn; Reverse starts at the dealer and reverses direction, while Skip/Draw 2/Draw 4 apply their opening effects before play continues clockwise. Opening Wild and Draw 4 color choices are made by the appropriate player.
-- The current rules are classic Wild Rush rules. Additional house-rule settings are not implemented yet.
+- The current rules are classic Crazy Power Rush rules. Additional house-rule settings are not implemented yet.
 - Game actions are checked and applied by the Durable Object. WebSocket updates are event-driven rather than polled.
 - A Durable Object stores the full game state, but each snapshot contains only the viewer's hand plus public game state and opponent hand counts.
 

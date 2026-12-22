@@ -7,11 +7,7 @@ export function Logo({ small = false }: { small?: boolean }) {
   return (
     <div className={`logo ${small ? "logo-sm" : ""}`}>
       <div className="logo-oval" />
-      <div className="logo-text">
-        WILD
-        <br />
-        RUSH
-      </div>
+      <div className="logo-text" role="img" aria-label="Crazy Power Rush">CPR</div>
     </div>
   );
 }
