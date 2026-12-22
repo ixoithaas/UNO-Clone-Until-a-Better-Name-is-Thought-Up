@@ -741,7 +741,7 @@ export default function GameApp() {
                     return (
                       <div
                         key={c.id}
-                        className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isTop && g.lastBy === -1 ? "drop" : ""}`}
+                        className={`pcard ${isTop && ci === lastIdx && g.lastBy !== -1 ? "land" : ""} ${isTop && ci === lastIdx && g.lastBy === -1 ? "opening-deal" : ""}`}
                         style={{
                           ["--r" as any]: `${r}deg`,
                           ["--ox" as any]: `${ox}px`,
@@ -749,6 +749,7 @@ export default function GameApp() {
                           ["--fx" as any]: `${fx0}px`,
                           ["--fy" as any]: `${fy0}px`,
                           ["--fr" as any]: `${((c.id * 17) % 61) - 30}deg`,
+                          ["--deal-x" as any]: `${-tw - pileGap}px`,
                         }}
                       >
                         <Card card={c} size={tw} />

@@ -317,8 +317,8 @@ button {
 .pcard.land {
   animation: land 0.46s cubic-bezier(0.18, 0.85, 0.25, 1);
 }
-.pcard.drop {
-  animation: dropIn 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) 0.15s backwards;
+.pcard.opening-deal {
+  animation: openingDeal 0.65s cubic-bezier(0.18, 0.85, 0.25, 1) 0.15s backwards;
 }
 .pile-count {
   position: absolute;
@@ -1051,10 +1051,17 @@ button {
     transform: translate(var(--ox), var(--oy)) rotate(var(--r)) scale(1);
   }
 }
-@keyframes dropIn {
+@keyframes openingDeal {
   from {
-    transform: translate(var(--ox), -60vh) rotate(180deg) scale(0.6);
-    opacity: 0;
+    transform: translate(calc(var(--ox) + var(--deal-x)), var(--oy)) rotate(var(--fr)) scale(0.92);
+    opacity: 0.55;
+  }
+  72% {
+    transform: translate(var(--ox), var(--oy)) rotate(var(--r)) scale(1.12);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--ox), var(--oy)) rotate(var(--r)) scale(1);
   }
 }
 @keyframes shakeX {
