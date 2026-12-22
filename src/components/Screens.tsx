@@ -121,7 +121,7 @@ export function StartScreen({
           ▶ PLAY
         </button>
         <button className="btn btn-ghost w-full text-lg" onClick={onMultiplayer}>
-          👥 MULTIPLAYER
+          MULTIPLAYER
         </button>
 
         <div className="flex w-full gap-2">
@@ -144,7 +144,7 @@ export function StartScreen({
         )}
 
         <div className="w-full rounded-2xl border border-white/15 bg-black/50 p-4 backdrop-blur">
-          <h2 className="mb-2 text-center font-display text-xl tracking-wide text-yellow-300">🏆 HIGH SCORES</h2>
+          <h2 className="mb-2 text-center font-display text-xl tracking-wide text-yellow-300">HIGH SCORES</h2>
           <ScoreTable scores={scores} limit={5} />
         </div>
       </div>
@@ -284,7 +284,7 @@ export function OverScreen({
             ↻ Play again
           </button>
           <button className="btn btn-ghost flex-1" onClick={onQuit}>
-            ⌂ Menu
+            Menu
           </button>
         </div>
       </div>
