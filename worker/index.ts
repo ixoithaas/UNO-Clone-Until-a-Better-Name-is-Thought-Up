@@ -287,7 +287,7 @@ export class RoomDurableObject {
       if (room.status !== "lobby") return this.sendError(socket, "The match has already started.");
       if (room.players.length < 2) return this.sendError(socket, "At least two players are needed to start.");
       if (!room.players.every((player) => player.ready)) return this.sendError(socket, "Wait for everyone to be ready.");
-      room.game = newGame(room.players.length);
+      room.game = newGame(room.players.length, null);
       room.status = "playing";
       await this.saveAndBroadcast(room);
       return;
