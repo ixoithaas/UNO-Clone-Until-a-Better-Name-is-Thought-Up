@@ -23,7 +23,7 @@ import { sanitizePlayerName } from "../game/names";
 import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
-import { ColorPicker, OverScreen, PauseScreen, StartScreen } from "./Screens";
+import { ColorPicker, HowToPlayScreen, OverScreen, PauseScreen, StartScreen } from "./Screens";
 import { MultiplayerFlow } from "./MultiplayerFlow";
 
 type Screen = "menu" | "play" | "over";
@@ -152,6 +152,7 @@ function OpponentSeat({
 export default function GameApp() {
   const [screen, setScreen] = useState<Screen>("menu");
   const [showMultiplayer, setShowMultiplayer] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [paused, setPaused] = useState(false);
   const [g, setG] = useState<Game>(() => newGame());
   const [name, setNameState] = useState(() => sanitizePlayerName(getName()));
@@ -864,13 +865,17 @@ export default function GameApp() {
           setName={setNameState}
           onStart={startMatch}
           onMultiplayer={() => setShowMultiplayer(true)}
+          onHowToPlay={() => setShowHowToPlay(true)}
           scores={scores}
         />
+      )}
+      {screen === "menu" && showHowToPlay && (
+        <HowToPlayScreen onBack={() => setShowHowToPlay(false)} />
       )}
       {screen === "menu" && showMultiplayer && (
         <MultiplayerFlow name={name} onBack={() => setShowMultiplayer(false)} />
       )}
-      {screen === "menu" && scores.length > 0 && (
+      {screen === "menu" && !showHowToPlay && scores.length > 0 && (
         <button
           className="fixed bottom-2 right-3 z-40 text-[11px] text-white/30 underline hover:text-white/70"
           onClick={() => {
