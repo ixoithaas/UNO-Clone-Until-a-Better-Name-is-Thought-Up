@@ -241,7 +241,7 @@ export function HowToPlayScreen({ onBack }: { onBack: () => void }) {
         </section>
 
         <div className="mt-6 flex justify-center pb-4">
-          <button className="btn btn-primary min-w-44" onClick={onBack}>Back to menu</button>
+          <button className="btn btn-primary grid h-12 w-12 place-items-center rounded-full text-2xl" onClick={onBack} aria-label="Back to menu">←</button>
         </div>
       </div>
     </div>
