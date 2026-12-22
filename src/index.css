@@ -694,15 +694,6 @@ button {
   transform: rotate(-5deg);
   filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.35));
 }
-.banner-sub {
-  margin-top: 4px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(16px, 4vw, 24px);
-  color: #fff;
-  -webkit-text-stroke: 5px #14081f;
-  paint-order: stroke fill;
-}
 .color-wheel-effect {
   position: absolute;
   inset: 0;
