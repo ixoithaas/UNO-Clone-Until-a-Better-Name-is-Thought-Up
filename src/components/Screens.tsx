@@ -1,4 +1,5 @@
 import { useState } from "react";
+import backArrow from "../assets/back-arrow.png";
 import { COLORS, COLOR_HEX, type Card as CardData, type Color, type Game } from "../game/logic";
 import { sanitizePlayerName } from "../game/names";
 import type { ScoreEntry } from "../game/storage";
@@ -241,10 +242,8 @@ export function HowToPlayScreen({ onBack }: { onBack: () => void }) {
         </section>
 
         <div className="mt-6 flex justify-center pb-4">
-          <button className="btn btn-primary grid h-16 w-16 place-items-center rounded-full p-0" onClick={onBack} aria-label="Back to menu">
-            <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden="true">
-              <path d="M21 5 3 24l18 19 4-4-11-12h31v-6H14L25 9z" fill="#fff" stroke="#000" strokeWidth="3" strokeLinejoin="round" />
-            </svg>
+          <button className="btn btn-primary grid h-20 w-20 place-items-center rounded-full p-0" onClick={onBack} aria-label="Back to menu">
+            <img src={backArrow} alt="" aria-hidden="true" className="w-[68px] object-contain" />
           </button>
         </div>
       </div>
