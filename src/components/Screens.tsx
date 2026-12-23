@@ -242,8 +242,8 @@ export function HowToPlayScreen({ onBack }: { onBack: () => void }) {
         </section>
 
         <div className="mt-6 flex justify-center pb-4">
-          <button className="btn btn-primary grid h-20 w-20 place-items-center rounded-full p-0" onClick={onBack} aria-label="Back to menu">
-            <img src={backArrow} alt="" aria-hidden="true" className="w-[68px] object-contain" />
+          <button className="btn btn-primary grid h-28 w-28 place-items-center rounded-full p-0" onClick={onBack} aria-label="Back to menu">
+            <img src={backArrow} alt="" aria-hidden="true" className="w-[100px] object-contain" />
           </button>
         </div>
       </div>
