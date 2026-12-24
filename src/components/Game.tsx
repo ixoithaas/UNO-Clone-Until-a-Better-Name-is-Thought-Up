@@ -23,6 +23,7 @@ import { sanitizePlayerName } from "../game/names";
 import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
+import { PowerCardTray } from "./PowerCardTray";
 import { ColorPicker, HowToPlayScreen, OverScreen, PauseScreen, StartScreen } from "./Screens";
 import { MultiplayerFlow } from "./MultiplayerFlow";
 
@@ -835,6 +836,10 @@ export default function GameApp() {
             } else if (picker) doPlay(picker, c, true);
           }}
         />
+      )}
+
+      {screen === "play" && !paused && g.winner == null && !picker && g.pendingColorFor !== 0 && (
+        <PowerCardTray cards={[]} />
       )}
 
       {paused && screen === "play" && (
