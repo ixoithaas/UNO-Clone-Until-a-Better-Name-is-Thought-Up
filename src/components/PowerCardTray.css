@@ -10,8 +10,7 @@
   transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .power-card-tray:hover,
-.power-card-tray:focus-within,
-.power-card-tray.power-card-tray-open {
+.power-card-tray:focus-within {
   transform: translateY(0);
 }
 .power-card-tray-body {
@@ -140,6 +139,11 @@
 .power-card-chevron {
   font-size: 18px;
   line-height: 1;
+  transition: transform 240ms ease;
+}
+.power-card-tray:hover .power-card-chevron,
+.power-card-tray:focus-within .power-card-chevron {
+  transform: rotate(180deg);
 }
 @media (max-width: 640px) {
   .power-card-tray {
