@@ -176,7 +176,8 @@ function buildPowerDeck(): PowerCard[] {
   ]);
 }
 
-export function canPlay(card: Card, top: Card, color: Color): boolean {
+export function canPlay(card: Card, top: Card, color: Color, hand: Card[]): boolean {
+  if (card.kind === "w4" && hand.some((held) => held.id !== card.id && held.color === color)) return false;
   if (card.color === "wild") return true;
   if (card.color === color) return true;
   if (card.kind === top.kind && (card.kind !== "num" || card.n === top.n)) return true;
@@ -218,7 +219,8 @@ export function topCard(g: Game): Card {
 
 export function playableIds(g: Game, who = 0): Set<number> {
   const top = topCard(g);
-  return new Set(g.hands[who].filter((c) => canPlay(c, top, g.color)).map((c) => c.id));
+  const hand = g.hands[who];
+  return new Set(hand.filter((c) => canPlay(c, top, g.color, hand)).map((c) => c.id));
 }
 
 export function newGame(playerCount = 4, scoringPlayer: number | null = 0): Game {
@@ -635,7 +637,7 @@ export function aiStep(g: Game): Game {
   const conversion = g.powerHands[who]?.find((power) => CONVERSION_KIND[power.kind]);
   if (conversion && canUsePowerCard(g, who, conversion.id)) return usePowerCard(g, who, conversion.id);
   const top = topCard(g);
-  const playable = hand.filter((c) => canPlay(c, top, g.color));
+  const playable = hand.filter((c) => canPlay(c, top, g.color, hand));
   if (playable.length === 0) {
     return g.drew ? passTurn(g, who) : drawTurn(g, who);
   }

@@ -469,7 +469,7 @@ export default function GameApp() {
       const hand = sortHand(cur.hands[0]);
       const c = hand[idx];
       if (!c) return;
-      if (!canPlay(c, topCard(cur), cur.color)) return badTap(c.id);
+      if (!canPlay(c, topCard(cur), cur.color, cur.hands[0])) return badTap(c.id);
       if (c.color === "wild" && hand.length > 1) {
         setPicker(c);
         return;

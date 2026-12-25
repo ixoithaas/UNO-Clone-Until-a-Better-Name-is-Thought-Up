@@ -398,7 +398,7 @@ function LiveGame({
               <button
                 key={card.id}
                 aria-label={`Play ${card.color} ${card.kind === "num" ? card.n : card.kind}`}
-                className={`transition duration-150 ${allowed && myTurn ? "hover:-translate-y-2" : "opacity-70"}`}
+                className={`transition duration-150 ${!myTurn ? "opacity-50 grayscale" : allowed ? "hover:-translate-y-2" : "opacity-70"}`}
                 disabled={!myTurn || !allowed}
                 onClick={() => card.color === "wild" ? setWildCardId(card.id) : tryPlay(card.id)}
               >
