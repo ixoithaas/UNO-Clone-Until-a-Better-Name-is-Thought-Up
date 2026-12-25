@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBack } from "./Card";
 import { PowerCardTray } from "./PowerCardTray";
+import { PowerCardSelectionDialog } from "./PowerCardSelectionDialog";
 import { COLORS, COLOR_HEX, POWER_CARD_INFO, sortHand, type Color } from "../game/logic";
 import {
   connectRoom,
@@ -290,6 +291,8 @@ function LiveGame({
 }) {
   const [wildCardId, setWildCardId] = useState<number | null>(null);
   const [powerColorId, setPowerColorId] = useState<number | null>(null);
+  const [powerSelectionId, setPowerSelectionId] = useState<number | null>(null);
+  const [selectedPowerCardIds, setSelectedPowerCardIds] = useState<number[]>([]);
   const [visibleNotice, setVisibleNotice] = useState<{ id: number; text: string; color: string } | null>(null);
   const lastNoticeId = useRef<number | null>(null);
 
@@ -327,11 +330,24 @@ function LiveGame({
   const activatePower = (powerCardId: number) => {
     const power = game.powerCards.find((card) => card.id === powerCardId);
     if (!power) return;
-    if (power.kind === "clear-color") {
+    const selection = POWER_CARD_INFO[power.kind].selection;
+    if (selection === "color") {
       setPowerColorId(powerCardId);
       return;
     }
+    if (selection === "number-cards") {
+      setPowerSelectionId(powerCardId);
+      setSelectedPowerCardIds([]);
+      return;
+    }
     send({ type: "use-power", powerCardId });
+  };
+
+  const confirmPowerSelection = () => {
+    if (powerSelectionId == null) return;
+    send({ type: "use-power", powerCardId: powerSelectionId, cardIds: selectedPowerCardIds });
+    setPowerSelectionId(null);
+    setSelectedPowerCardIds([]);
   };
 
   return (
@@ -416,15 +432,36 @@ function LiveGame({
         {me?.isDealer && <span className="dealer-tag">DEALER</span>}
       </div>
 
-      {game.winnerId == null && !game.chooseColorPending && (
+      {game.winnerId == null && !game.chooseColorPending && powerSelectionId == null && powerColorId == null && (
         <PowerCardTray
-          cards={game.powerCards.map((power) => ({
-            id: power.id,
-            name: POWER_CARD_INFO[power.kind].name,
-            description: POWER_CARD_INFO[power.kind].description,
-            disabled: !myTurn || POWER_CARD_INFO[power.kind].automatic || (power.kind === "replace-draw-fours" && !game.drawFourSwapAvailable),
-            onUse: () => activatePower(power.id),
-          }))}
+          cards={game.powerCards.map((power) => {
+            const info = POWER_CARD_INFO[power.kind];
+            const disabled = !myTurn || info.automatic
+              || (power.kind === "replace-draw-fours" && !game.drawFourSwapAvailable)
+              || (power.kind === "shuffle-opponent-hands" && game.players.length < 3)
+              || (info.selection === "color" && !COLORS.some((color) => game.hand.some((card) => card.color === color)))
+              || (info.selection === "number-cards" && !game.hand.some((card) => card.kind === "num"));
+            return {
+              id: power.id,
+              name: info.name,
+              description: info.description,
+              disabled,
+              onUse: () => activatePower(power.id),
+            };
+          })}
+        />
+      )}
+
+      {powerSelectionId != null && (
+        <PowerCardSelectionDialog
+          title={`${POWER_CARD_INFO[game.powerCards.find((card) => card.id === powerSelectionId)?.kind ?? "convert-to-skip"].name}: select cards`}
+          cards={game.hand}
+          selectedIds={selectedPowerCardIds}
+          onToggle={(id) => setSelectedPowerCardIds((current) => current.includes(id)
+            ? current.filter((selectedId) => selectedId !== id)
+            : current.length < 4 ? [...current, id] : current)}
+          onConfirm={confirmPowerSelection}
+          onCancel={() => { setPowerSelectionId(null); setSelectedPowerCardIds([]); }}
         />
       )}
 

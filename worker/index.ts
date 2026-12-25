@@ -337,7 +337,12 @@ export class RoomDurableObject {
       if (power?.kind === "clear-color" && (!isColor(action.color) || !getPowerCardColors(game, seat).includes(action.color))) {
         return this.sendError(socket, "Choose a colour in your hand.");
       }
-      room.game = usePowerCard(game, seat, action.powerCardId, action.color as Color | undefined);
+      const cardIds = Array.isArray(action.cardIds) && action.cardIds.every((id) => typeof id === "number")
+        ? action.cardIds as number[]
+        : [];
+      const nextGame = usePowerCard(game, seat, action.powerCardId, action.color as Color | undefined, cardIds);
+      if (nextGame === game) return this.sendError(socket, "Choose valid cards for that Power Card.");
+      room.game = nextGame;
       if (room.game.winner != null) room.status = "finished";
     } else if (action.type === "draw") {
       if (game.drew) return this.sendError(socket, "You already drew this turn.");

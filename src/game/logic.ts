@@ -9,28 +9,85 @@ export interface Card {
   n: number;
 }
 
-export type PowerCardKind = "replace-draw-fours" | "draw-two-replacement" | "clear-color";
+export type PowerCardKind =
+  | "replace-draw-fours"
+  | "draw-two-replacement"
+  | "clear-color"
+  | "shuffle-opponent-hands"
+  | "convert-to-skip"
+  | "convert-to-reverse"
+  | "convert-to-draw-two"
+  | "convert-to-wild"
+  | "convert-to-wild-draw-four";
 
 export interface PowerCard {
   id: number;
   kind: PowerCardKind;
 }
 
-export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description: string; automatic: boolean }> = {
+export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description: string; automatic: boolean; selection: "none" | "color" | "number-cards"; endsTurn: boolean }> = {
   "replace-draw-fours": {
     name: "Draw Four Swap",
     description: "Randomly choose an opponent holding at least one Wild Draw Four and replace each of their Draw Fours with a random number card from the regular draw pile. This does not use your regular play; you can still play a regular card this turn.",
     automatic: false,
+    selection: "none",
+    endsTurn: false,
   },
   "draw-two-replacement": {
     name: "Draw Two Surge",
     description: "Automatically activates when another player plays Draw Two. The affected player draws four cards total instead of two.",
     automatic: true,
+    selection: "none",
+    endsTurn: false,
   },
   "clear-color": {
     name: "Color Clear",
     description: "Choose a colour in your hand. Remove every card of that colour from the game; this ends your turn.",
     automatic: false,
+    selection: "color",
+    endsTurn: true,
+  },
+  "shuffle-opponent-hands": {
+    name: "Hand Shuffle",
+    description: "Shuffle all opponents’ regular-card hands together and redeal them as evenly as possible. Extra cards are distributed one at a time in turn order. You can still play a regular card this turn.",
+    automatic: false,
+    selection: "none",
+    endsTurn: false,
+  },
+  "convert-to-skip": {
+    name: "Skip Shift",
+    description: "Change up to four number cards in your hand into Skip cards of the same colors. You can still play a regular card this turn.",
+    automatic: false,
+    selection: "number-cards",
+    endsTurn: false,
+  },
+  "convert-to-reverse": {
+    name: "Reverse Shift",
+    description: "Change up to four number cards in your hand into Reverse cards of the same colors. You can still play a regular card this turn.",
+    automatic: false,
+    selection: "number-cards",
+    endsTurn: false,
+  },
+  "convert-to-draw-two": {
+    name: "Draw Two Shift",
+    description: "Change up to four number cards in your hand into Draw Two cards of the same colors. You can still play a regular card this turn.",
+    automatic: false,
+    selection: "number-cards",
+    endsTurn: false,
+  },
+  "convert-to-wild": {
+    name: "Wild Shift",
+    description: "Change up to four number cards in your hand into Wild cards. You can still play a regular card this turn.",
+    automatic: false,
+    selection: "number-cards",
+    endsTurn: false,
+  },
+  "convert-to-wild-draw-four": {
+    name: "Wild Draw Four Shift",
+    description: "Change up to four number cards in your hand into Wild Draw Four cards. This ends your turn.",
+    automatic: false,
+    selection: "number-cards",
+    endsTurn: true,
   },
 };
 
@@ -110,6 +167,12 @@ function buildPowerDeck(): PowerCard[] {
     { id: uid++, kind: "replace-draw-fours" as const },
     { id: uid++, kind: "draw-two-replacement" as const },
     { id: uid++, kind: "clear-color" as const },
+    { id: uid++, kind: "shuffle-opponent-hands" as const },
+    { id: uid++, kind: "convert-to-skip" as const },
+    { id: uid++, kind: "convert-to-reverse" as const },
+    { id: uid++, kind: "convert-to-draw-two" as const },
+    { id: uid++, kind: "convert-to-wild" as const },
+    { id: uid++, kind: "convert-to-wild-draw-four" as const },
   ]);
 }
 
@@ -252,6 +315,14 @@ export function getPowerCardColors(g: Game, who: number): Color[] {
   return COLORS.filter((color) => hand.some((card) => card.color === color));
 }
 
+const CONVERSION_KIND: Partial<Record<PowerCardKind, Kind>> = {
+  "convert-to-skip": "skip",
+  "convert-to-reverse": "rev",
+  "convert-to-draw-two": "d2",
+  "convert-to-wild": "wild",
+  "convert-to-wild-draw-four": "w4",
+};
+
 export function canUsePowerCard(g: Game, who: number, powerCardId: number): boolean {
   if (g.cur !== who || g.winner != null || g.pendingColorFor != null) return false;
   const power = g.powerHands[who]?.find((card) => card.id === powerCardId);
@@ -259,7 +330,10 @@ export function canUsePowerCard(g: Game, who: number, powerCardId: number): bool
   if (power.kind === "replace-draw-fours") {
     return g.hands.some((hand, index) => index !== who && hand.some((card) => card.kind === "w4"));
   }
-  return getPowerCardColors(g, who).length > 0;
+  if (power.kind === "shuffle-opponent-hands") return g.hands.length > 2;
+  if (power.kind === "clear-color") return getPowerCardColors(g, who).length > 0;
+  if (CONVERSION_KIND[power.kind]) return g.hands[who]?.some((card) => card.kind === "num") ?? false;
+  return false;
 }
 
 function consumePowerCard(g: Game, who: number, powerIndex: number): PowerCard {
@@ -303,11 +377,34 @@ function awardPowerCardsAtMilestone(g: Game, startingSeat: number, direction = g
   }
 }
 
-export function usePowerCard(g0: Game, who: number, powerCardId: number, color?: Color): Game {
+function endPowerCardTurn(g: Game, who: number): void {
+  g.drew = false;
+  g.drewId = null;
+  g.turns++;
+  g.lastBy = who;
+  if (who === g.scoringPlayer) g.combo = 0;
+  g.cur = nextIdx(g, who);
+  g.turnStart = Date.now();
+}
+
+export function usePowerCard(
+  g0: Game,
+  who: number,
+  powerCardId: number,
+  color?: Color,
+  selectedCardIds: number[] = [],
+): Game {
   if (!canUsePowerCard(g0, who, powerCardId)) return g0;
   const powerIndex = g0.powerHands[who].findIndex((card) => card.id === powerCardId);
   const power = g0.powerHands[who][powerIndex];
   if (power.kind === "clear-color" && (!color || !getPowerCardColors(g0, who).includes(color))) return g0;
+
+  const transformKind = CONVERSION_KIND[power.kind];
+  if (transformKind) {
+    const uniqueIds = new Set(selectedCardIds);
+    if (uniqueIds.size < 1 || uniqueIds.size > 4 || uniqueIds.size !== selectedCardIds.length) return g0;
+    if (selectedCardIds.some((id) => !g0.hands[who].some((card) => card.id === id && card.kind === "num"))) return g0;
+  }
 
   const g = clone(g0);
   const used = consumePowerCard(g, who, powerIndex);
@@ -325,14 +422,30 @@ export function usePowerCard(g0: Game, who: number, powerCardId: number, color?:
     return g;
   }
 
+  if (used.kind === "shuffle-opponent-hands") {
+    const seats = Array.from({ length: g.hands.length - 1 }, (_, offset) => nextIdx(g, who, offset + 1));
+    const pooledCards = shuffle(seats.flatMap((seat) => g.hands[seat]));
+    for (const seat of seats) g.hands[seat] = [];
+    pooledCards.forEach((card, index) => g.hands[seats[index % seats.length]].push(card));
+    return g;
+  }
+
+  const convertedKind = CONVERSION_KIND[used.kind];
+  if (convertedKind) {
+    const selected = new Set(selectedCardIds);
+    g.hands[who] = g.hands[who].map((card) => {
+      if (!selected.has(card.id)) return card;
+      const wildcard = convertedKind === "wild" || convertedKind === "w4";
+      return { ...card, kind: convertedKind, color: wildcard ? "wild" : card.color, n: 0 };
+    });
+    if (used.kind === "convert-to-wild-draw-four") endPowerCardTurn(g, who);
+    return g;
+  }
+
   if (used.kind === "clear-color" && color) {
     g.hands[who] = g.hands[who].filter((card) => card.color !== color);
-    g.drew = false;
-    g.drewId = null;
-    g.turns++;
-    g.lastBy = who;
-    if (who === g.scoringPlayer) g.combo = 0;
     if (!g.hands[who].length) {
+      endPowerCardTurn(g, who);
       g.winner = who;
       const bonus = who === g.scoringPlayer
         ? 100 + g.hands.reduce((sum, hand) => sum + hand.reduce((points, card) => points + cardPoints(card), 0), 0)
@@ -342,8 +455,7 @@ export function usePowerCard(g0: Game, who: number, powerCardId: number, color?:
       g.events.push({ t: "win", by: who, bonus });
       return g;
     }
-    g.cur = nextIdx(g, who);
-    g.turnStart = Date.now();
+    endPowerCardTurn(g, who);
   }
   return g;
 }
@@ -513,10 +625,17 @@ export function aiStep(g: Game): Game {
   if (g.pendingColorFor === who) return chooseGameColor(g, who, chooseColor(hand));
   const swap = g.powerHands[who]?.find((power) => power.kind === "replace-draw-fours");
   if (swap && canUsePowerCard(g, who, swap.id)) return usePowerCard(g, who, swap.id);
+  const handShuffle = g.powerHands[who]?.find((power) => power.kind === "shuffle-opponent-hands");
+  if (handShuffle && canUsePowerCard(g, who, handShuffle.id)) return usePowerCard(g, who, handShuffle.id);
   const clear = g.powerHands[who]?.find((power) => power.kind === "clear-color");
   if (clear && canUsePowerCard(g, who, clear.id)) {
     const color = chooseColor(hand);
     return usePowerCard(g, who, clear.id, color);
+  }
+  const conversion = g.powerHands[who]?.find((power) => CONVERSION_KIND[power.kind]);
+  if (conversion && canUsePowerCard(g, who, conversion.id)) {
+    const selectedIds = hand.filter((card) => card.kind === "num").slice(0, 4).map((card) => card.id);
+    return usePowerCard(g, who, conversion.id, undefined, selectedIds);
   }
   const top = topCard(g);
   const playable = hand.filter((c) => canPlay(c, top, g.color));
