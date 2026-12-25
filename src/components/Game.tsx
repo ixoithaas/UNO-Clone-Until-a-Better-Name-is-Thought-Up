@@ -180,6 +180,7 @@ export default function GameApp() {
   const fxId = useRef(1);
   const rootRef = useRef<HTMLDivElement>(null);
   const prevCur = useRef(0);
+  const lastFeedbackBatch = useRef("");
 
   /* ---------- sizing ---------- */
   useEffect(() => {
@@ -242,6 +243,9 @@ export default function GameApp() {
   useEffect(() => {
     const evs: GEvent[] = g.events;
     if (screen === "menu") return;
+    const batchKey = `${matchId}:${g.tick}`;
+    if (lastFeedbackBatch.current === batchKey) return;
+    lastFeedbackBatch.current = batchKey;
     let lastKind = "";
     for (const e of evs) {
       switch (e.t) {
