@@ -391,7 +391,7 @@ function LiveGame({
 
       {error && <p className="w-full rounded-xl bg-red-500/15 p-3 text-center text-sm text-red-200">{error}</p>}
 
-      <div className="w-full overflow-x-auto pb-2">
+      <div className={`w-full overflow-x-auto pb-2 ${choosingColor ? "color-choice-open" : ""}`}>
         <div className="flex min-w-max items-end justify-center gap-1 px-3">
           {hand.map((card) => {
             const allowed = playable.has(card.id);
@@ -400,6 +400,7 @@ function LiveGame({
                 key={card.id}
                 aria-label={`Play ${card.color} ${card.kind === "num" ? card.n : card.kind}`}
                 className={`transition duration-150 ${choosingColor ? "" : !myTurn ? "opacity-50 grayscale" : allowed ? "hover:-translate-y-2" : "opacity-70"}`}
+                style={choosingColor ? { opacity: 1, filter: "none" } : undefined}
                 disabled={!myTurn || !allowed}
                 onClick={() => card.color === "wild" ? setWildCardId(card.id) : tryPlay(card.id)}
               >

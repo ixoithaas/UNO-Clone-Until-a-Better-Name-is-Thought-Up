@@ -439,6 +439,7 @@ export default function GameApp() {
   const myHand = useMemo(() => sortHand(g.hands[0]), [g.hands[0]]);
   const playable = useMemo(() => playableIds(g), [g]);
   const myTurn = screen === "play" && !paused && g.cur === 0 && g.pendingColorFor !== 0 && g.winner == null;
+  const colorChoiceOpen = screen === "play" && !paused && (picker != null || g.pendingColorFor === 0 || powerColorId != null);
   const selIdx = sel >= myHand.length ? myHand.length - 1 : sel;
 
   const badTap = useCallback((id: number) => {
@@ -759,12 +760,12 @@ export default function GameApp() {
               </div>
               {g.dealer === 0 && <span className="dealer-tag">DEALER</span>}
             </div>
-            <div className="player-hand-cards" style={{ width: handWidth, marginInline: "auto", paddingBottom: 48 }}>
+            <div className={`player-hand-cards ${colorChoiceOpen ? "color-choice-open" : ""}`} style={{ width: handWidth, marginInline: "auto", paddingBottom: 48 }}>
               <Hand
                 hand={myHand}
                 playable={playable}
                 myTurn={myTurn}
-                choosingColor={Boolean(picker || g.pendingColorFor === 0 || powerColorId != null)}
+                choosingColor={colorChoiceOpen}
                 sel={selIdx}
                 cw={cw}
                 width={handWidth}
@@ -810,7 +811,7 @@ export default function GameApp() {
           </div>
         ))}
 
-      {(picker || g.pendingColorFor === 0 || powerColorId != null) && screen === "play" && !paused && (
+      {colorChoiceOpen && (
         <ColorPicker
           colors={powerColorId == null ? COLORS : getPowerCardColors(g, 0)}
           onPick={(c) => {
