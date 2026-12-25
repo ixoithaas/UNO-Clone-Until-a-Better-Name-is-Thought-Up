@@ -35,7 +35,7 @@ type Screen = "menu" | "play" | "over";
 
 interface Fx {
   id: number;
-  kind: "burst" | "score" | "ghost" | "confetti" | "color-wheel";
+  kind: "burst" | "score" | "ghost" | "confetti";
   [k: string]: any;
 }
 interface Banner {
@@ -49,7 +49,6 @@ const AV_COLORS = ["#f6c910", "#e5312b", "#1664d6", "#2fa62b"];
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-const isColor = (value: unknown): value is Color => COLORS.some((color) => color === value);
 
 function Score({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -268,9 +267,6 @@ export default function GameApp() {
           if (e.card.kind === "wild" || e.card.kind === "w4") sfx.wild();
           break;
         }
-        case "color":
-          addFx([{ kind: "color-wheel", color: e.color }], 1750);
-          break;
         case "skip":
           if (lastKind === "skip") {
             sfx.skip();
@@ -768,6 +764,7 @@ export default function GameApp() {
                 hand={myHand}
                 playable={playable}
                 myTurn={myTurn}
+                choosingColor={Boolean(picker || g.pendingColorFor === 0 || powerColorId != null)}
                 sel={selIdx}
                 cw={cw}
                 width={handWidth}
@@ -791,38 +788,6 @@ export default function GameApp() {
           <div className="banner-text">{banner.text}</div>
         </div>
       )}
-      {fx
-        .filter((f) => f.kind === "color-wheel")
-        .map((f) => {
-          const color: unknown = f.color;
-          if (!isColor(color)) return null;
-
-          const selectedIndex = COLORS.indexOf(color);
-          const sliceCenter = ((selectedIndex + 0.5) * 360) / COLORS.length;
-          const wheelEnd = 360 * 3 + 360 - sliceCenter;
-          return (
-            <div
-              key={f.id}
-              className="color-wheel-effect"
-              style={{
-                ["--selected-color" as any]: COLOR_HEX[color],
-                ["--wheel-end" as any]: `${wheelEnd}deg`,
-              }}
-              aria-hidden="true"
-            >
-              <div className="color-wheel-halo" />
-              <div className="color-wheel-ripple" />
-              <div className="color-wheel-stage">
-                <div className="color-wheel-pointer" />
-                <div className="color-wheel" />
-                <div className="color-wheel-center">
-                  <span>{color}</span>
-                  <small>NEW COLOUR</small>
-                </div>
-              </div>
-            </div>
-          );
-        })}
       {fx
         .filter((f) => f.kind === "confetti")
         .map((f) => (
