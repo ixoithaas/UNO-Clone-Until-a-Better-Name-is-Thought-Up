@@ -717,6 +717,15 @@ button {
 .pop-in {
   animation: popIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
+.color-picker-overlay {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.66) 0%,
+    rgba(0, 0, 0, 0.56) 48%,
+    rgba(0, 0, 0, 0.2) 60%,
+    transparent 68%
+  );
+}
 .picker-wheel-stage {
   position: relative;
   width: min(74vw, 54vmin, 340px);

@@ -378,7 +378,7 @@ function colorWheelSlicePath(index: number) {
 export function ColorPicker({ onPick, colors = COLORS }: { onPick: (c: Color) => void; colors?: Color[] }) {
   const [idx, setIdx] = useState(0);
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4">
+    <div className="color-picker-overlay absolute inset-0 z-30 flex items-center justify-center overflow-y-auto p-3 sm:p-4">
       <div className="pop-in my-auto w-full max-w-[420px] text-center">
         <div className="mb-1 font-display text-2xl tracking-wide text-white drop-shadow sm:text-3xl">CHOOSE A COLOUR</div>
         <div className="picker-wheel-stage">
