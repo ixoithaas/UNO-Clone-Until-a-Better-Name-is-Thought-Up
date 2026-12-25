@@ -1,4 +1,4 @@
-import type { Card, Color } from "../game/logic";
+import type { Card, Color, PowerCard } from "../game/logic";
 
 export interface MultiplayerSession {
   roomCode: string;
@@ -36,6 +36,8 @@ export type MultiplayerNotice =
 
 export interface MultiplayerGameState {
   hand: Card[];
+  powerCards: PowerCard[];
+  drawFourSwapAvailable: boolean;
   notice: MultiplayerNotice | null;
   dealerId: string;
   chooseColorPending: boolean;
@@ -72,4 +74,5 @@ export type RoomAction =
   | { type: "draw" }
   | { type: "pass" }
   | { type: "choose-color"; color: Color }
-  | { type: "play"; cardId: number; color?: Color };
+  | { type: "play"; cardId: number; color?: Color }
+  | { type: "use-power"; powerCardId: number; color?: Color };

@@ -3,16 +3,20 @@ import {
   COLORS,
   COLOR_HEX,
   PLAYER_NAMES,
+  POWER_CARD_INFO,
   aiStep,
   canPlay,
+  canUsePowerCard,
   chooseGameColor,
   drawTurn,
+  getPowerCardColors,
   newGame,
   passTurn,
   playCard,
   playableIds,
   sortHand,
   topCard,
+  usePowerCard,
   type Card as CardT,
   type Color,
   type Game,
@@ -163,6 +167,7 @@ export default function GameApp() {
   const [matchId, setMatchId] = useState(0);
   const [sel, setSel] = useState(-1);
   const [picker, setPicker] = useState<CardT | null>(null);
+  const [powerColorId, setPowerColorId] = useState<number | null>(null);
   const [shake, setShake] = useState<{ id: number; n: number } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -397,6 +402,7 @@ export default function GameApp() {
     setMatchId((m) => m + 1);
     setSel(-1);
     setPicker(null);
+    setPowerColorId(null);
     setFx([]);
     setBanner(null);
     setPaused(false);
@@ -472,6 +478,19 @@ export default function GameApp() {
     },
     [screen, paused, picker, badTap, doPlay]
   );
+
+  const activatePowerCard = useCallback((powerCardId: number) => {
+    const cur = gRef.current;
+    if (!canUsePowerCard(cur, 0, powerCardId)) return;
+    const card = cur.powerHands[0].find((power) => power.id === powerCardId);
+    if (!card) return;
+    sfx.click();
+    if (card.kind === "clear-color") {
+      setPowerColorId(card.id);
+      return;
+    }
+    commit(usePowerCard(cur, 0, card.id));
+  }, [commit]);
 
   const humanDraw = useCallback(() => {
     const cur = gRef.current;
@@ -826,11 +845,17 @@ export default function GameApp() {
           </div>
         ))}
 
-      {(picker || g.pendingColorFor === 0) && screen === "play" && !paused && (
+      {(picker || g.pendingColorFor === 0 || powerColorId != null) && screen === "play" && !paused && (
         <ColorPicker
+          colors={powerColorId == null ? COLORS : getPowerCardColors(g, 0)}
           onPick={(c) => {
             sfx.click();
-            if (g.pendingColorFor === 0) {
+            if (powerColorId != null) {
+              const cur = gRef.current;
+              commit(usePowerCard(cur, 0, powerColorId, c));
+              setPowerColorId(null);
+              setSel(-1);
+            } else if (g.pendingColorFor === 0) {
               setSel(-1);
               commit(chooseGameColor(gRef.current, 0, c));
             } else if (picker) doPlay(picker, c, true);
@@ -838,8 +863,16 @@ export default function GameApp() {
         />
       )}
 
-      {screen === "play" && !paused && g.winner == null && !picker && g.pendingColorFor !== 0 && (
-        <PowerCardTray cards={[]} />
+      {screen === "play" && !paused && g.winner == null && !picker && powerColorId == null && g.pendingColorFor !== 0 && (
+        <PowerCardTray
+          cards={g.powerHands[0].map((power) => ({
+            id: power.id,
+            name: POWER_CARD_INFO[power.kind].name,
+            description: POWER_CARD_INFO[power.kind].description,
+            disabled: !myTurn || !canUsePowerCard(g, 0, power.id),
+            onUse: () => activatePowerCard(power.id),
+          }))}
+        />
       )}
 
       {paused && screen === "play" && (

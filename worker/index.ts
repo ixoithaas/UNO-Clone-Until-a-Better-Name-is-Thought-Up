@@ -1,13 +1,16 @@
 import {
   COLORS,
   canPlay,
+  canUsePowerCard,
   chooseGameColor,
   drawTurn,
+  getPowerCardColors,
   newGame,
   passTurn,
   playCard,
   playableIds,
   topCard,
+  usePowerCard,
   type Card,
   type Color,
   type Game,
@@ -326,7 +329,17 @@ export class RoomDurableObject {
     if (game.pendingColorFor != null) return this.sendError(socket, "Choose a colour before taking your turn.");
     if (game.cur !== seat) return this.sendError(socket, "It is not your turn.");
 
-    if (action.type === "draw") {
+    if (action.type === "use-power") {
+      if (typeof action.powerCardId !== "number" || !canUsePowerCard(game, seat, action.powerCardId)) {
+        return this.sendError(socket, "That Power Card cannot be used right now.");
+      }
+      const power = game.powerHands[seat].find((card) => card.id === action.powerCardId);
+      if (power?.kind === "clear-color" && (!isColor(action.color) || !getPowerCardColors(game, seat).includes(action.color))) {
+        return this.sendError(socket, "Choose a colour in your hand.");
+      }
+      room.game = usePowerCard(game, seat, action.powerCardId, action.color as Color | undefined);
+      if (room.game.winner != null) room.status = "finished";
+    } else if (action.type === "draw") {
       if (game.drew) return this.sendError(socket, "You already drew this turn.");
       room.game = drawTurn(game, seat);
     } else if (action.type === "pass") {
@@ -405,6 +418,8 @@ export class RoomDurableObject {
         : null;
     result.game = {
       hand: game.hands[seat] ?? [],
+      powerCards: game.powerHands[seat] ?? [],
+      drawFourSwapAvailable: game.hands.some((hand, index) => index !== seat && hand.some((card) => card.kind === "w4")),
       notice,
       dealerId: room.players[game.dealer]?.id ?? "",
       chooseColorPending: game.pendingColorFor === seat,

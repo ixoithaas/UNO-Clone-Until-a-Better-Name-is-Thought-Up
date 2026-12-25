@@ -41,8 +41,15 @@
   position: relative;
   width: 70px;
   flex: none;
-  cursor: help;
-  outline: none;
+}
+.power-card-disabled {
+  opacity: 0.42;
+  filter: grayscale(0.8);
+}
+.power-card-item:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: 12px;
 }
 .power-card-tile {
   display: flex;
@@ -59,6 +66,14 @@
   color: #fff;
   text-align: center;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.power-card-tile:disabled {
+  cursor: not-allowed;
+}
+.power-card-tile:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }
 .power-card-tile > span {
   color: #f6c910;
@@ -74,10 +89,6 @@
   line-height: 1.15;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-}
-.power-card-item:focus-visible .power-card-tile {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
 }
 .power-card-preview {
   position: absolute;
@@ -96,7 +107,7 @@
   pointer-events: none;
 }
 .power-card-item:hover .power-card-preview,
-.power-card-item:focus .power-card-preview {
+.power-card-item:focus-within .power-card-preview {
   display: block;
 }
 .power-card-preview-title {

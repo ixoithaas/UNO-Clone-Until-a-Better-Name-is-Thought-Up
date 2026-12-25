@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBack } from "./Card";
-import { COLORS, COLOR_HEX, sortHand, type Color } from "../game/logic";
+import { PowerCardTray } from "./PowerCardTray";
+import { COLORS, COLOR_HEX, POWER_CARD_INFO, sortHand, type Color } from "../game/logic";
 import {
   connectRoom,
   createRoom,
@@ -288,6 +289,7 @@ function LiveGame({
   error: string;
 }) {
   const [wildCardId, setWildCardId] = useState<number | null>(null);
+  const [powerColorId, setPowerColorId] = useState<number | null>(null);
   const [visibleNotice, setVisibleNotice] = useState<{ id: number; text: string; color: string } | null>(null);
   const lastNoticeId = useRef<number | null>(null);
 
@@ -320,6 +322,16 @@ function LiveGame({
   const tryPlay = (cardId: number, color?: Color) => {
     send(color ? { type: "play", cardId, color } : { type: "play", cardId });
     setWildCardId(null);
+  };
+
+  const activatePower = (powerCardId: number) => {
+    const power = game.powerCards.find((card) => card.id === powerCardId);
+    if (!power) return;
+    if (power.kind === "clear-color") {
+      setPowerColorId(powerCardId);
+      return;
+    }
+    send({ type: "use-power", powerCardId });
   };
 
   return (
@@ -403,6 +415,37 @@ function LiveGame({
         </div>
         {me?.isDealer && <span className="dealer-tag">DEALER</span>}
       </div>
+
+      {game.winnerId == null && !game.chooseColorPending && (
+        <PowerCardTray
+          cards={game.powerCards.map((power) => ({
+            id: power.id,
+            name: POWER_CARD_INFO[power.kind].name,
+            description: POWER_CARD_INFO[power.kind].description,
+            disabled: !myTurn || POWER_CARD_INFO[power.kind].automatic || (power.kind === "replace-draw-fours" && !game.drawFourSwapAvailable),
+            onUse: () => activatePower(power.id),
+          }))}
+        />
+      )}
+
+      {powerColorId != null && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="rounded-2xl border border-white/20 bg-[#1a0d2e] p-5 shadow-2xl">
+            <h2 className="mb-4 text-center font-display text-2xl text-white">Choose a colour to clear</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {COLORS.filter((color) => game.hand.some((card) => card.color === color)).map((color) => (
+                <button key={color} className="rounded-xl px-3 py-2 font-bold capitalize text-white" style={{ background: COLOR_HEX[color] }} onClick={() => {
+                  send({ type: "use-power", powerCardId: powerColorId, color });
+                  setPowerColorId(null);
+                }}>
+                  {color}
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-ghost mt-4 w-full" onClick={() => setPowerColorId(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
 
       {choosingOpeningColor && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
