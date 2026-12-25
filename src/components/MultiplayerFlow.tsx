@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBack } from "./Card";
 import { PowerCardTray } from "./PowerCardTray";
+import { PowerCardAnimation } from "./PowerCardAnimation";
 import { COLORS, COLOR_HEX, POWER_CARD_INFO, sortHand, type Color } from "../game/logic";
 import {
   connectRoom,
@@ -290,6 +291,7 @@ function LiveGame({
 }) {
   const [wildCardId, setWildCardId] = useState<number | null>(null);
   const [powerColorId, setPowerColorId] = useState<number | null>(null);
+  const [powerAnimationKey, setPowerAnimationKey] = useState(0);
   const [visibleNotice, setVisibleNotice] = useState<{ id: number; text: string; color: string } | null>(null);
   const lastNoticeId = useRef<number | null>(null);
 
@@ -333,11 +335,15 @@ function LiveGame({
       setPowerColorId(powerCardId);
       return;
     }
+    if (power.kind === "shuffle-opponent-hands") setPowerAnimationKey((key) => key + 1);
     send({ type: "use-power", powerCardId });
   };
 
   return (
     <div className="pop-in my-auto flex w-full flex-col items-center gap-4 py-4">
+      {powerAnimationKey > 0 && (
+        <PowerCardAnimation key={powerAnimationKey} onComplete={() => setPowerAnimationKey(0)} />
+      )}
       {visibleNotice && (
         <div className="banner pointer-events-none fixed inset-x-0 top-[36%] z-[80]" style={{ position: "fixed" }}>
           <div className="banner-text" style={{ ["--bc" as any]: visibleNotice.color }}>{visibleNotice.text}</div>
