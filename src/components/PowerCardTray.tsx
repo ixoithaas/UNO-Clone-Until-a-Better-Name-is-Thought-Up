@@ -8,6 +8,20 @@ export interface PowerCardView {
   onUse?: () => void;
 }
 
+function PowerCardFace({ card, enlarged = false }: { card: PowerCardView; enlarged?: boolean }) {
+  return (
+    <div className={`power-card-face${enlarged ? " power-card-face-large" : ""}`}>
+      <span className="power-card-corner power-card-corner-top">POWER</span>
+      <div className="power-card-face-copy">
+        <strong>{card.name}</strong>
+        <span>{card.description}</span>
+      </div>
+      <span className="power-card-corner power-card-corner-bottom" aria-hidden="true">✦</span>
+      <span className="power-card-gloss" aria-hidden="true" />
+    </div>
+  );
+}
+
 export function PowerCardTray({ cards }: { cards: PowerCardView[] }) {
   return (
     <div className="power-card-tray">
@@ -23,9 +37,8 @@ export function PowerCardTray({ cards }: { cards: PowerCardView[] }) {
                 tabIndex={0}
                 aria-label={`${card.name}${card.disabled ? " unavailable" : ""}: ${card.description}`}
               >
-                <div className="power-card-preview">
-                  <div className="power-card-preview-title">{card.name}</div>
-                  <p>{card.description}</p>
+                <div className="power-card-preview" aria-hidden="true">
+                  <PowerCardFace card={card} enlarged />
                 </div>
                 <button
                   type="button"
@@ -35,8 +48,7 @@ export function PowerCardTray({ cards }: { cards: PowerCardView[] }) {
                   disabled={card.disabled || !card.onUse}
                   onClick={card.onUse}
                 >
-                  <span>POWER</span>
-                  <strong>{card.name}</strong>
+                  <PowerCardFace card={card} />
                 </button>
               </div>
             ))}
