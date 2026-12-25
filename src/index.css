@@ -278,6 +278,13 @@ button {
 .hlift.dim {
   filter: brightness(0.5) saturate(0.7);
 }
+.player-hand-cards.color-choice-open .hlift {
+  filter: none !important;
+}
+.color-choice-open button {
+  opacity: 1 !important;
+  filter: none !important;
+}
 .hlift.ok .card {
   box-shadow:
     0 0 0 0.018em rgba(255, 255, 255, 0.95),
