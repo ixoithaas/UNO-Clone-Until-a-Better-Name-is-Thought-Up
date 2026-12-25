@@ -6,6 +6,7 @@ interface Props {
   hand: CardT[];
   playable: Set<number>;
   myTurn: boolean;
+  choosingColor: boolean;
   sel: number;
   cw: number;
   width: number;
@@ -15,7 +16,7 @@ interface Props {
   onMouseMove: () => void;
 }
 
-export function Hand({ hand, playable, myTurn, sel, cw, width, dealing, shake, onTap, onMouseMove }: Props) {
+export function Hand({ hand, playable, myTurn, choosingColor, sel, cw, width, dealing, shake, onTap, onMouseMove }: Props) {
   const n = hand.length;
   const ptype = useRef("mouse");
   const maxStep = cw * 0.78;
@@ -45,7 +46,7 @@ export function Hand({ hand, playable, myTurn, sel, cw, width, dealing, shake, o
         const y = 36 + Math.pow(Math.abs(off) / Math.max(mid, 1), 2) * Math.min(14, cw * 0.18);
         const isSel = sel === i;
         const ok = playable.has(c.id);
-        const dim = !myTurn || !ok;
+        const dim = !choosingColor && (!myTurn || !ok);
         return (
           <div
             key={c.id}
@@ -63,7 +64,7 @@ export function Hand({ hand, playable, myTurn, sel, cw, width, dealing, shake, o
             onClick={() => onTap(i, ptype.current)}
           >
             <div key={shake && shake.id === c.id ? shake.n : 0} className={shake && shake.id === c.id ? "shake-x" : ""}>
-              <div className={`hlift ${isSel ? "sel" : ""} ${dim ? "dim" : ""} ${myTurn && ok ? "ok" : ""}`}>
+              <div className={`hlift ${isSel ? "sel" : ""} ${dim ? "dim" : ""} ${myTurn && ok && !choosingColor ? "ok" : ""}`}>
                 <Card card={c} size={cw} />
               </div>
             </div>

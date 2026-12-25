@@ -309,6 +309,7 @@ function LiveGame({
   const me = game.players.find((player) => player.id === viewerId);
   const choosingOpeningColor = game.currentPlayerId === viewerId && game.chooseColorPending && game.winnerId == null;
   const myTurn = game.currentPlayerId === viewerId && !game.chooseColorPending && game.winnerId == null;
+  const choosingColor = choosingOpeningColor || wildCardId != null || powerColorId != null;
   const hand = useMemo(() => sortHand(game.hand), [game.hand]);
   const playable = useMemo(() => new Set(game.playableIds), [game.playableIds]);
   const cardSize = Math.round(Math.max(52, Math.min(window.innerWidth < 640 ? 76 : 100, window.innerHeight * 0.14)));
@@ -398,7 +399,7 @@ function LiveGame({
               <button
                 key={card.id}
                 aria-label={`Play ${card.color} ${card.kind === "num" ? card.n : card.kind}`}
-                className={`transition duration-150 ${!myTurn ? "opacity-50 grayscale" : allowed ? "hover:-translate-y-2" : "opacity-70"}`}
+                className={`transition duration-150 ${choosingColor ? "" : !myTurn ? "opacity-50 grayscale" : allowed ? "hover:-translate-y-2" : "opacity-70"}`}
                 disabled={!myTurn || !allowed}
                 onClick={() => card.color === "wild" ? setWildCardId(card.id) : tryPlay(card.id)}
               >

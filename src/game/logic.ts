@@ -405,7 +405,7 @@ export function usePowerCard(
   if (transformKind) {
     const numberCards = shuffle(g0.hands[who].filter((card) => card.kind === "num"));
     const maxConversions = Math.min(4, numberCards.length);
-    const conversionCount = Math.floor(Math.random() * maxConversions) + 1;
+    const conversionCount = maxConversions;
     numberCards.slice(0, conversionCount).forEach((card) => transformedIds.add(card.id));
   }
 
