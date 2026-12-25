@@ -28,6 +28,7 @@ import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
 import { PowerCardTray } from "./PowerCardTray";
+import { PowerCardSelectionDialog } from "./PowerCardSelectionDialog";
 import { ColorPicker, HowToPlayScreen, OverScreen, PauseScreen, StartScreen } from "./Screens";
 import { MultiplayerFlow } from "./MultiplayerFlow";
 
@@ -168,6 +169,8 @@ export default function GameApp() {
   const [sel, setSel] = useState(-1);
   const [picker, setPicker] = useState<CardT | null>(null);
   const [powerColorId, setPowerColorId] = useState<number | null>(null);
+  const [powerSelectionId, setPowerSelectionId] = useState<number | null>(null);
+  const [selectedPowerCardIds, setSelectedPowerCardIds] = useState<number[]>([]);
   const [shake, setShake] = useState<{ id: number; n: number } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -403,6 +406,8 @@ export default function GameApp() {
     setSel(-1);
     setPicker(null);
     setPowerColorId(null);
+    setPowerSelectionId(null);
+    setSelectedPowerCardIds([]);
     setFx([]);
     setBanner(null);
     setPaused(false);
@@ -485,12 +490,26 @@ export default function GameApp() {
     const card = cur.powerHands[0].find((power) => power.id === powerCardId);
     if (!card) return;
     sfx.click();
-    if (card.kind === "clear-color") {
+    const selection = POWER_CARD_INFO[card.kind].selection;
+    if (selection === "color") {
       setPowerColorId(card.id);
+      return;
+    }
+    if (selection === "number-cards") {
+      setPowerSelectionId(card.id);
+      setSelectedPowerCardIds([]);
       return;
     }
     commit(usePowerCard(cur, 0, card.id));
   }, [commit]);
+
+  const confirmPowerSelection = useCallback(() => {
+    if (powerSelectionId == null) return;
+    const cur = gRef.current;
+    commit(usePowerCard(cur, 0, powerSelectionId, undefined, selectedPowerCardIds));
+    setPowerSelectionId(null);
+    setSelectedPowerCardIds([]);
+  }, [commit, powerSelectionId, selectedPowerCardIds]);
 
   const humanDraw = useCallback(() => {
     const cur = gRef.current;
@@ -863,7 +882,20 @@ export default function GameApp() {
         />
       )}
 
-      {screen === "play" && !paused && g.winner == null && !picker && powerColorId == null && g.pendingColorFor !== 0 && (
+      {powerSelectionId != null && screen === "play" && !paused && (
+        <PowerCardSelectionDialog
+          title={`${POWER_CARD_INFO[g.powerHands[0].find((card) => card.id === powerSelectionId)?.kind ?? "convert-to-skip"].name}: select cards`}
+          cards={g.hands[0]}
+          selectedIds={selectedPowerCardIds}
+          onToggle={(id) => setSelectedPowerCardIds((current) => current.includes(id)
+            ? current.filter((selectedId) => selectedId !== id)
+            : current.length < 4 ? [...current, id] : current)}
+          onConfirm={confirmPowerSelection}
+          onCancel={() => { setPowerSelectionId(null); setSelectedPowerCardIds([]); }}
+        />
+      )}
+
+      {screen === "play" && !paused && g.winner == null && !picker && powerColorId == null && powerSelectionId == null && g.pendingColorFor !== 0 && (
         <PowerCardTray
           cards={g.powerHands[0].map((power) => ({
             id: power.id,
