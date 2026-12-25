@@ -1,9 +1,11 @@
 import "./PowerCardTray.css";
 
 export interface PowerCardView {
-  id: string;
+  id: string | number;
   name: string;
   description: string;
+  disabled?: boolean;
+  onUse?: () => void;
 }
 
 export function PowerCardTray({ cards }: { cards: PowerCardView[] }) {
@@ -15,15 +17,27 @@ export function PowerCardTray({ cards }: { cards: PowerCardView[] }) {
         ) : (
           <div className="power-card-list">
             {cards.map((card) => (
-              <div key={card.id} className="power-card-item" tabIndex={0} aria-label={`${card.name}: ${card.description}`}>
+              <div
+                key={card.id}
+                className={`power-card-item${card.disabled ? " power-card-disabled" : ""}`}
+                tabIndex={0}
+                aria-label={`${card.name}${card.disabled ? " unavailable" : ""}: ${card.description}`}
+              >
                 <div className="power-card-preview">
                   <div className="power-card-preview-title">{card.name}</div>
                   <p>{card.description}</p>
                 </div>
-                <div className="power-card-tile">
+                <button
+                  type="button"
+                  className="power-card-tile"
+                  tabIndex={0}
+                  aria-label={`${card.name}: ${card.description}${card.disabled ? " (unavailable)" : ""}`}
+                  disabled={card.disabled || !card.onUse}
+                  onClick={card.onUse}
+                >
                   <span>POWER</span>
                   <strong>{card.name}</strong>
-                </div>
+                </button>
               </div>
             ))}
           </div>

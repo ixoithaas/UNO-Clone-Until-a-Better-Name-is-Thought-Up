@@ -375,7 +375,7 @@ function colorWheelSlicePath(index: number) {
   return `M ${COLOR_WHEEL_CENTER} ${COLOR_WHEEL_CENTER} L ${first.x.toFixed(2)} ${first.y.toFixed(2)} A ${COLOR_WHEEL_RADIUS} ${COLOR_WHEEL_RADIUS} 0 0 1 ${last.x.toFixed(2)} ${last.y.toFixed(2)} Z`;
 }
 
-export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
+export function ColorPicker({ onPick, colors = COLORS }: { onPick: (c: Color) => void; colors?: Color[] }) {
   const [idx, setIdx] = useState(0);
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4">
@@ -383,12 +383,12 @@ export function ColorPicker({ onPick }: { onPick: (c: Color) => void }) {
         <div className="mb-1 font-display text-2xl tracking-wide text-white drop-shadow sm:text-3xl">CHOOSE A COLOUR</div>
         <div className="picker-wheel-stage">
           <svg className="picker-wheel-disc" viewBox="0 0 280 280" role="group" aria-label="Choose a colour">
-            {COLORS.map((c, i) => {
+            {colors.map((c, i) => {
               return (
                 <path
                   key={c}
                   className={`picker-wheel-slice ${i === idx ? "active" : ""}`}
-                  d={colorWheelSlicePath(i)}
+                  d={colorWheelSlicePath(COLORS.indexOf(c))}
                   fill={COLOR_HEX[c]}
                   stroke={i === idx ? "#fff" : "rgba(255,255,255,.78)"}
                   strokeWidth={i === idx ? 5 : 2}
