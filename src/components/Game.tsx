@@ -28,6 +28,7 @@ import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
 import { PowerCardTray } from "./PowerCardTray";
+import { PowerCardAnimation } from "./PowerCardAnimation";
 import { ColorPicker, HowToPlayScreen, OverScreen, PauseScreen, StartScreen } from "./Screens";
 import { MultiplayerFlow } from "./MultiplayerFlow";
 
@@ -167,6 +168,7 @@ export default function GameApp() {
   const [sel, setSel] = useState(-1);
   const [picker, setPicker] = useState<CardT | null>(null);
   const [powerColorId, setPowerColorId] = useState<number | null>(null);
+  const [powerAnimationKey, setPowerAnimationKey] = useState(0);
   const [shake, setShake] = useState<{ id: number; n: number } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -486,6 +488,7 @@ export default function GameApp() {
       setPowerColorId(card.id);
       return;
     }
+    if (card.kind === "shuffle-opponent-hands") setPowerAnimationKey((key) => key + 1);
     commit(usePowerCard(cur, 0, card.id));
   }, [commit]);
 
@@ -554,6 +557,9 @@ export default function GameApp() {
     >
       <div className="felt" />
       <div className="vignette" />
+      {powerAnimationKey > 0 && (
+        <PowerCardAnimation key={powerAnimationKey} onComplete={() => setPowerAnimationKey(0)} />
+      )}
 
       {screen !== "menu" && (
         <div key={matchId} className="relative z-10 flex h-full flex-col">
