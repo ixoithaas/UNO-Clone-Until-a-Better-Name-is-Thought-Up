@@ -23,8 +23,8 @@ export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description:
     automatic: false,
   },
   "draw-two-replacement": {
-    name: "Draw Two Booster",
-    description: "Automatically triggers when another player plays Draw Two. The affected player draws four cards total instead of two.",
+    name: "Draw Two Surge",
+    description: "Automatically activates when another player plays Draw Two. The affected player draws four cards total instead of two.",
     automatic: true,
   },
   "clear-color": {
