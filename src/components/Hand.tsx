@@ -45,7 +45,7 @@ export function Hand({ hand, playable, myTurn, sel, cw, width, dealing, shake, o
         const y = 36 + Math.pow(Math.abs(off) / Math.max(mid, 1), 2) * Math.min(14, cw * 0.18);
         const isSel = sel === i;
         const ok = playable.has(c.id);
-        const dim = myTurn && !ok;
+        const dim = !myTurn || !ok;
         return (
           <div
             key={c.id}

@@ -351,7 +351,7 @@ export class RoomDurableObject {
       if (typeof action.cardId !== "number") return this.sendError(socket, "Choose a card from your hand.");
       const card = game.hands[seat].find((candidate) => candidate.id === action.cardId);
       if (!card) return this.sendError(socket, "That card is not in your hand.");
-      if (!canPlay(card, topCard(game), game.color)) return this.sendError(socket, "That card cannot be played right now.");
+      if (!canPlay(card, topCard(game), game.color, game.hands[seat])) return this.sendError(socket, "That card cannot be played right now.");
       const chosen = card.color === "wild" ? action.color : undefined;
       if (card.color === "wild" && !isColor(chosen)) return this.sendError(socket, "Choose a valid colour for the wild card.");
       room.game = playCard(game, seat, card.id, chosen as Color | undefined);
