@@ -75,4 +75,4 @@ export type RoomAction =
   | { type: "pass" }
   | { type: "choose-color"; color: Color }
   | { type: "play"; cardId: number; color?: Color }
-  | { type: "use-power"; powerCardId: number; color?: Color; cardIds?: number[] };
+  | { type: "use-power"; powerCardId: number; color?: Color };
