@@ -273,8 +273,7 @@ export function newGame(playerCount = 4, scoringPlayer: number | null = 0): Game
     case "rev":
       game.dir = -1;
       game.cur = dealer;
-      // The opening card sets the direction; it is not a player action and
-      // should not emit a REVERSE action banner.
+      game.events.push({ t: "reverse" });
       break;
     case "skip":
       game.cur = nextIdx(game, firstPlayer);
