@@ -625,7 +625,7 @@ button {
   font-size: 13px;
   animation: pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
-.uno-tag {
+.final-card-tag {
   padding: 1px 6px;
   border-radius: 6px;
   background: #e5312b;

@@ -10,7 +10,6 @@ export interface ScoreEntry {
 
 const KEY = "wildrush.scores.v1";
 const NAME = "wildrush.name";
-const MUTE = "wildrush.mute";
 
 export function loadScores(): ScoreEntry[] {
   try {
@@ -53,20 +52,6 @@ export function getName(): string {
 export function setName(n: string) {
   try {
     localStorage.setItem(NAME, n);
-  } catch {
-    /* ignore */
-  }
-}
-export function getMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTE) === "1";
-  } catch {
-    return false;
-  }
-}
-export function setMutedStore(m: boolean) {
-  try {
-    localStorage.setItem(MUTE, m ? "1" : "0");
   } catch {
     /* ignore */
   }

@@ -256,14 +256,10 @@ export function PauseScreen({
   onResume,
   onRestart,
   onQuit,
-  muted,
-  onMute,
 }: {
   onResume: () => void;
   onRestart: () => void;
   onQuit: () => void;
-  muted: boolean;
-  onMute: () => void;
 }) {
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
@@ -275,9 +271,6 @@ export function PauseScreen({
           </button>
           <button className="btn btn-red" onClick={onRestart}>
             ↻ Restart match
-          </button>
-          <button className="btn btn-ghost" onClick={onMute}>
-            {muted ? "🔇 Sound off" : "🔊 Sound on"}
           </button>
           <button className="btn btn-ghost" onClick={onQuit}>
             ⌂ Quit to menu

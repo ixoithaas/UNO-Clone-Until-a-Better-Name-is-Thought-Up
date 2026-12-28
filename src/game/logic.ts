@@ -122,7 +122,7 @@ export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description:
     endsTurn: true,
   },
   "last-card-swap": {
-    name: "UNO Ambush",
+    name: "Final Card Ambush",
     description: "Automatically swaps your hand with the next opponent who reaches one card. Their turn continues normally with their new hand.",
     automatic: true,
     selection: "none",
@@ -436,7 +436,7 @@ function drawPowerCard(g: Game): PowerCard | null {
 }
 
 function awardPowerCardsAtMilestone(g: Game, startingSeat: number, direction = g.dir): void {
-  if (g.regularCardsPlayed === 0 || g.regularCardsPlayed % 30 !== 0) return;
+  if (g.regularCardsPlayed === 0 || g.regularCardsPlayed % 20 !== 0) return;
   for (let offset = 0; offset < g.hands.length; offset++) {
     const seat = (((startingSeat + direction * offset) % g.hands.length) + g.hands.length) % g.hands.length;
     if (g.powerHands[seat].length >= 2) continue;
