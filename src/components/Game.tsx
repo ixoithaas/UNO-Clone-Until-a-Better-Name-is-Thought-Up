@@ -93,6 +93,7 @@ function OpponentSeat({
   cardSize,
   compact,
   dealer,
+  revealedHand,
 }: {
   player: number;
   count: number;
@@ -101,8 +102,9 @@ function OpponentSeat({
   cardSize: number;
   compact: boolean;
   dealer: boolean;
+  revealedHand?: CardT[];
 }) {
-  const visibleCount = Math.min(count, 10);
+  const visibleCount = revealedHand ? revealedHand.length : Math.min(count, 10);
   const mid = (visibleCount - 1) / 2;
   const cardStep = cardSize * (position === "top" ? 0.35 : compact ? 0.14 : 0.28);
   const fanSpan = cardSize + Math.max(0, visibleCount - 1) * cardStep;
@@ -145,7 +147,7 @@ function OpponentSeat({
                     }
               }
             >
-              <CardBack size={cardSize} />
+              {revealedHand?.[i] ? <Card card={revealedHand[i]} size={cardSize} /> : <CardBack size={cardSize} />}
             </div>
           );
         })}
@@ -168,7 +170,9 @@ export default function GameApp() {
   const [sel, setSel] = useState(-1);
   const [picker, setPicker] = useState<CardT | null>(null);
   const [powerColorId, setPowerColorId] = useState<number | null>(null);
+  const [powerTargetId, setPowerTargetId] = useState<number | null>(null);
   const [powerAnimationKey, setPowerAnimationKey] = useState(0);
+  const [peekClock, setPeekClock] = useState(Date.now());
   const [shake, setShake] = useState<{ id: number; n: number } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -196,6 +200,15 @@ export default function GameApp() {
       cancelAnimationFrame(raf);
     };
   }, []);
+
+  useEffect(() => {
+    if (!g.peek) return;
+    const timer = window.setInterval(() => setPeekClock(Date.now()), 60);
+    return () => window.clearInterval(timer);
+  }, [g.peek]);
+
+  const peekActive = g.peek != null && g.peek.until > peekClock;
+  const peekRemaining = peekActive && g.peek ? Math.ceil((g.peek.until - peekClock) / 1000) : 0;
   const small = size.w < 640;
   const compactSeats = size.w < 900;
   const cw = Math.round(clamp(Math.min(size.h * 0.105, small ? size.w * 0.14 : 120), 44, 104));
@@ -216,6 +229,7 @@ export default function GameApp() {
 
   const commit = useCallback((n: Game) => {
     gRef.current = n;
+    if (n.peek) setPeekClock(Date.now());
     setG(n);
   }, []);
 
@@ -306,6 +320,9 @@ export default function GameApp() {
         case "reshuffle":
           showBanner("RESHUFFLE", "#8b5cf6");
           break;
+        case "hands-swapped":
+          showBanner(e.automatic ? "UNO AMBUSH!" : "HAND EXCHANGE!", "#c084fc");
+          break;
         case "win":
           if (e.by === 0) {
             sfx.win();
@@ -349,7 +366,9 @@ export default function GameApp() {
   /* ---------- AI ---------- */
   useEffect(() => {
     if (screen !== "play" || paused || g.winner != null || g.cur === 0) return;
-    const delay = g.drew ? 620 : g.tick <= 1 ? 900 : 860;
+    const turnDelay = g.drew ? 620 : g.tick <= 1 ? 900 : 860;
+    const peekDelay = g.peek && g.peek.until > Date.now() ? g.peek.until - Date.now() + 40 : 0;
+    const delay = Math.max(turnDelay, peekDelay);
     const t = window.setTimeout(() => commit(aiStep(gRef.current)), delay);
     return () => clearTimeout(t);
   }, [g.tick, g.cur, g.winner, g.drew, paused, screen, commit]);
@@ -401,6 +420,8 @@ export default function GameApp() {
     setSel(-1);
     setPicker(null);
     setPowerColorId(null);
+    setPowerTargetId(null);
+    setPeekClock(Date.now());
     setFx([]);
     setBanner(null);
     setPaused(false);
@@ -440,7 +461,7 @@ export default function GameApp() {
   /* ---------- human actions ---------- */
   const myHand = useMemo(() => sortHand(g.hands[0]), [g.hands[0]]);
   const playable = useMemo(() => playableIds(g), [g]);
-  const myTurn = screen === "play" && !paused && g.cur === 0 && g.pendingColorFor !== 0 && g.winner == null;
+  const myTurn = screen === "play" && !paused && !peekActive && g.cur === 0 && g.pendingColorFor !== 0 && g.winner == null;
   const colorChoiceOpen = screen === "play" && !paused && (picker != null || g.pendingColorFor === 0 || powerColorId != null);
   const selIdx = sel >= myHand.length ? myHand.length - 1 : sel;
 
@@ -464,7 +485,7 @@ export default function GameApp() {
   const attemptPlay = useCallback(
     (idx: number, keepSel: boolean) => {
       const cur = gRef.current;
-      if (screen !== "play" || paused || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
+      if (screen !== "play" || paused || peekActive || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
       const hand = sortHand(cur.hands[0]);
       const c = hand[idx];
       if (!c) return;
@@ -475,7 +496,7 @@ export default function GameApp() {
       }
       doPlay(c, "red", keepSel);
     },
-    [screen, paused, picker, badTap, doPlay]
+    [screen, paused, peekActive, picker, badTap, doPlay]
   );
 
   const activatePowerCard = useCallback((powerCardId: number) => {
@@ -488,13 +509,17 @@ export default function GameApp() {
       setPowerColorId(card.id);
       return;
     }
+    if (POWER_CARD_INFO[card.kind].selection === "player") {
+      setPowerTargetId(card.id);
+      return;
+    }
     if (card.kind === "shuffle-opponent-hands") setPowerAnimationKey((key) => key + 1);
     commit(usePowerCard(cur, 0, card.id));
   }, [commit]);
 
   const humanDraw = useCallback(() => {
     const cur = gRef.current;
-    if (screen !== "play" || paused || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
+    if (screen !== "play" || paused || peekActive || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
     if (cur.drew) {
       sfx.click();
       commit(passTurn(cur, 0));
@@ -502,7 +527,7 @@ export default function GameApp() {
     }
     const n = drawTurn(cur, 0);
     commit(n);
-  }, [screen, paused, picker, commit]);
+  }, [screen, paused, peekActive, picker, commit]);
 
   const onTap = useCallback(
     (idx: number, pointer: string) => {
@@ -523,12 +548,15 @@ export default function GameApp() {
   const top = topCard(g);
   const accent = COLOR_HEX[g.color];
   const mustDraw = myTurn && !g.drew && playable.size === 0;
+  const peekedSeats = new Set(peekActive && g.peek?.owner === 0 ? g.peek.targets : []);
   const status =
     g.winner != null
       ? ""
       : g.pendingColorFor === 0
         ? "CHOOSE A COLOUR"
-        : g.cur === 0
+        : peekActive && g.peek?.owner === 0
+          ? `SECRET PEEK · ${peekRemaining}s`
+          : g.cur === 0
         ? g.drew
           ? playable.size
             ? "Play it — or pass"
@@ -600,11 +628,17 @@ export default function GameApp() {
             </button>
           </div>
 
+          {peekActive && g.peek?.owner === 0 && (
+            <div className="pointer-events-none fixed left-1/2 top-20 z-[70] -translate-x-1/2 rounded-full border border-purple-200/50 bg-[#25123d]/95 px-5 py-2 text-center shadow-[0_0_28px_rgba(177,132,255,0.45)]">
+              <div className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-200">Incognito peek · {peekRemaining}s</div>
+              <div className="text-xs font-bold text-white">Remember what you see</div>
+            </div>
+          )}
           {/* Table and opponent seats */}
           <div className="table-arena relative flex min-h-0 flex-1 items-center justify-center">
-            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={compactSeats} dealer={g.dealer === 2} />
-            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} dealer={g.dealer === 1} />
-            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} dealer={g.dealer === 3} />
+            <OpponentSeat player={2} count={g.hands[2].length} active={g.cur === 2 && g.winner == null} position="top" cardSize={cw} compact={compactSeats} dealer={g.dealer === 2} revealedHand={peekedSeats.has(2) ? g.hands[2] : undefined} />
+            <OpponentSeat player={1} count={g.hands[1].length} active={g.cur === 1 && g.winner == null} position="left" cardSize={cw} compact={compactSeats} dealer={g.dealer === 1} revealedHand={peekedSeats.has(1) ? g.hands[1] : undefined} />
+            <OpponentSeat player={3} count={g.hands[3].length} active={g.cur === 3 && g.winner == null} position="right" cardSize={cw} compact={compactSeats} dealer={g.dealer === 3} revealedHand={peekedSeats.has(3) ? g.hands[3] : undefined} />
             <div className="table-center flex flex-col items-center justify-center" style={{ transform: `translateY(${tw * 0.55}px)` }}>
               <div
                 className="table-core"
@@ -817,6 +851,28 @@ export default function GameApp() {
           </div>
         ))}
 
+      {powerTargetId != null && (
+        <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-white/20 bg-[#1a0d2e] p-5 shadow-2xl">
+            <h2 className="mb-2 text-center font-display text-2xl text-white">Choose a hand to swap</h2>
+            <p className="mb-4 text-center text-sm text-white/65">This uses your turn.</p>
+            <div className="grid gap-2">
+              {g.hands.map((hand, seat) => seat !== 0 && (
+                <button key={seat} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-bold hover:bg-white/10" onClick={() => {
+                  const next = usePowerCard(gRef.current, 0, powerTargetId, undefined, seat);
+                  if (next !== gRef.current) commit(next);
+                  setPowerTargetId(null);
+                }}>
+                  <span>{PLAYER_NAMES[seat]}</span>
+                  <span className="text-xs text-white/60">{hand.length} cards</span>
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-ghost mt-4 w-full" onClick={() => setPowerTargetId(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
       {colorChoiceOpen && (
         <ColorPicker
           colors={powerColorId == null ? COLORS : getPowerCardColors(g, 0)}
@@ -835,7 +891,7 @@ export default function GameApp() {
         />
       )}
 
-      {screen === "play" && !paused && g.winner == null && !picker && powerColorId == null && g.pendingColorFor !== 0 && (
+      {screen === "play" && !paused && g.winner == null && !picker && powerColorId == null && powerTargetId == null && g.pendingColorFor !== 0 && (
         <PowerCardTray
           cards={g.powerHands[0].map((power) => ({
             id: power.id,

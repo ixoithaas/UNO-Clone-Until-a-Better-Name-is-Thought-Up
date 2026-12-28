@@ -18,14 +18,25 @@ export type PowerCardKind =
   | "convert-to-reverse"
   | "convert-to-draw-two"
   | "convert-to-wild"
-  | "convert-to-wild-draw-four";
+  | "convert-to-wild-draw-four"
+  | "peek-lowest-hand"
+  | "peek-all-hands"
+  | "swap-hand"
+  | "last-card-swap"
+  | "draw-four-arsenal";
 
 export interface PowerCard {
   id: number;
   kind: PowerCardKind;
 }
 
-export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description: string; automatic: boolean; selection: "none" | "color"; endsTurn: boolean }> = {
+export interface PeekState {
+  owner: number;
+  targets: number[];
+  until: number;
+}
+
+export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description: string; automatic: boolean; selection: "none" | "color" | "player"; endsTurn: boolean }> = {
   "replace-draw-fours": {
     name: "Draw Four Swap",
     description: "Randomly choose an opponent holding at least one Wild Draw Four and replace each of their Draw Fours with a random number card from the regular draw pile. This does not use your regular play; you can still play a regular card this turn.",
@@ -89,6 +100,41 @@ export const POWER_CARD_INFO: Record<PowerCardKind, { name: string; description:
     selection: "none",
     endsTurn: true,
   },
+  "peek-lowest-hand": {
+    name: "Low Hand Spy",
+    description: "Secretly peek at one opponent’s hand with the fewest cards for 3 seconds, then take your normal turn. Ties are chosen randomly.",
+    automatic: false,
+    selection: "none",
+    endsTurn: false,
+  },
+  "peek-all-hands": {
+    name: "Table Spy",
+    description: "Secretly peek at every opponent’s hand for 4 seconds, then take your normal turn.",
+    automatic: false,
+    selection: "none",
+    endsTurn: false,
+  },
+  "swap-hand": {
+    name: "Hand Exchange",
+    description: "Choose an opponent and swap hands with them. This uses your turn.",
+    automatic: false,
+    selection: "player",
+    endsTurn: true,
+  },
+  "last-card-swap": {
+    name: "UNO Ambush",
+    description: "Automatically swaps your hand with the next opponent who reaches one card. Their turn continues normally with their new hand.",
+    automatic: true,
+    selection: "none",
+    endsTurn: false,
+  },
+  "draw-four-arsenal": {
+    name: "Draw Four Arsenal",
+    description: "Automatically replaces the next Wild Draw Four played against you with four Wild Draw Four cards. You still miss that turn.",
+    automatic: true,
+    selection: "none",
+    endsTurn: false,
+  },
 };
 
 export type GEvent =
@@ -100,7 +146,8 @@ export type GEvent =
   | { t: "uno"; by: number }
   | { t: "pass"; by: number }
   | { t: "reshuffle" }
-  | { t: "win"; by: number; bonus: number };
+  | { t: "win"; by: number; bonus: number }
+  | { t: "hands-swapped"; from: number; to: number; automatic: boolean };
 
 export interface Game {
   hands: Card[][];
@@ -111,6 +158,7 @@ export interface Game {
   dealer: number;
   scoringPlayer: number | null;
   pendingColorFor: number | null;
+  peek: PeekState | null;
   draw: Card[];
   discard: Card[];
   cur: number;
@@ -173,6 +221,11 @@ function buildPowerDeck(): PowerCard[] {
     { id: uid++, kind: "convert-to-draw-two" as const },
     { id: uid++, kind: "convert-to-wild" as const },
     { id: uid++, kind: "convert-to-wild-draw-four" as const },
+    { id: uid++, kind: "peek-lowest-hand" as const },
+    { id: uid++, kind: "peek-all-hands" as const },
+    { id: uid++, kind: "swap-hand" as const },
+    { id: uid++, kind: "last-card-swap" as const },
+    { id: uid++, kind: "draw-four-arsenal" as const },
   ]);
 }
 
@@ -249,6 +302,7 @@ export function newGame(playerCount = 4, scoringPlayer: number | null = 0): Game
     dealer,
     scoringPlayer,
     pendingColorFor: null,
+    peek: null,
     draw: deck,
     discard: [openingCard],
     cur: firstPlayer,
@@ -301,6 +355,7 @@ export function newGame(playerCount = 4, scoringPlayer: number | null = 0): Game
 function clone(g: Game): Game {
   return {
     ...g,
+    peek: g.peek && g.peek.until > Date.now() ? { ...g.peek, targets: g.peek.targets.slice() } : null,
     hands: g.hands.map((h) => h.slice()),
     powerHands: g.powerHands.map((h) => h.slice()),
     powerDraw: g.powerDraw.slice(),
@@ -326,13 +381,15 @@ const CONVERSION_KIND: Partial<Record<PowerCardKind, Kind>> = {
 };
 
 export function canUsePowerCard(g: Game, who: number, powerCardId: number): boolean {
-  if (g.cur !== who || g.winner != null || g.pendingColorFor != null) return false;
+  if (g.cur !== who || g.winner != null || g.pendingColorFor != null || (g.peek != null && g.peek.until > Date.now())) return false;
   const power = g.powerHands[who]?.find((card) => card.id === powerCardId);
-  if (!power || power.kind === "draw-two-replacement") return false;
+  if (!power || POWER_CARD_INFO[power.kind].automatic) return false;
   if (power.kind === "replace-draw-fours") {
     return g.hands.some((hand, index) => index !== who && hand.some((card) => card.kind === "w4"));
   }
   if (power.kind === "shuffle-opponent-hands") return g.hands.length > 2;
+  if (power.kind === "swap-hand") return g.hands.some((_, index) => index !== who);
+  if (power.kind === "peek-lowest-hand" || power.kind === "peek-all-hands") return g.hands.length > 1;
   if (power.kind === "clear-color") return getPowerCardColors(g, who).length > 0;
   if (CONVERSION_KIND[power.kind]) return g.hands[who]?.some((card) => card.kind === "num") ?? false;
   return false;
@@ -342,6 +399,16 @@ function consumePowerCard(g: Game, who: number, powerIndex: number): PowerCard {
   const [card] = g.powerHands[who].splice(powerIndex, 1);
   g.powerObsolete.push(card);
   return card;
+}
+
+function triggerLastCardSwap(g: Game, target: number): void {
+  if (g.hands[target]?.length !== 1) return;
+  const owner = g.powerHands.findIndex((cards, index) => index !== target && cards.some((card) => card.kind === "last-card-swap"));
+  if (owner < 0) return;
+  const powerIndex = g.powerHands[owner].findIndex((card) => card.kind === "last-card-swap");
+  consumePowerCard(g, owner, powerIndex);
+  [g.hands[target], g.hands[owner]] = [g.hands[owner], g.hands[target]];
+  g.events.push({ t: "hands-swapped", from: target, to: owner, automatic: true });
 }
 
 function drawRandomNumberCard(g: Game): Card | null {
@@ -394,11 +461,13 @@ export function usePowerCard(
   who: number,
   powerCardId: number,
   color?: Color,
+  targetWho?: number,
 ): Game {
   if (!canUsePowerCard(g0, who, powerCardId)) return g0;
   const powerIndex = g0.powerHands[who].findIndex((card) => card.id === powerCardId);
   const power = g0.powerHands[who][powerIndex];
   if (power.kind === "clear-color" && (!color || !getPowerCardColors(g0, who).includes(color))) return g0;
+  if (power.kind === "swap-hand" && (targetWho == null || !Number.isInteger(targetWho) || targetWho === who || targetWho < 0 || targetWho >= g0.hands.length)) return g0;
 
   const transformKind = CONVERSION_KIND[power.kind];
   const transformedIds = new Set<number>();
@@ -430,6 +499,32 @@ export function usePowerCard(
     const pooledCards = shuffle(seats.flatMap((seat) => g.hands[seat]));
     for (const seat of seats) g.hands[seat] = [];
     pooledCards.forEach((card, index) => g.hands[seats[index % seats.length]].push(card));
+    for (const seat of seats) triggerLastCardSwap(g, seat);
+    return g;
+  }
+
+  if (used.kind === "peek-lowest-hand" || used.kind === "peek-all-hands") {
+    const opponents = g.hands.map((_, seat) => seat).filter((seat) => seat !== who);
+    const targets = used.kind === "peek-all-hands"
+      ? opponents
+      : (() => {
+          const lowest = Math.min(...opponents.map((seat) => g.hands[seat].length));
+          const tied = opponents.filter((seat) => g.hands[seat].length === lowest);
+          return [tied[Math.floor(Math.random() * tied.length)]];
+        })();
+    const duration = used.kind === "peek-lowest-hand" ? 3000 : 4000;
+    const until = Date.now() + duration;
+    g.peek = { owner: who, targets, until };
+    g.turnStart = until;
+    return g;
+  }
+
+  if (used.kind === "swap-hand" && targetWho != null) {
+    [g.hands[who], g.hands[targetWho]] = [g.hands[targetWho], g.hands[who]];
+    g.events.push({ t: "hands-swapped", from: who, to: targetWho, automatic: false });
+    triggerLastCardSwap(g, who);
+    triggerLastCardSwap(g, targetWho);
+    endPowerCardTurn(g, who);
     return g;
   }
 
@@ -457,6 +552,7 @@ export function usePowerCard(
       g.events.push({ t: "win", by: who, bonus });
       return g;
     }
+    triggerLastCardSwap(g, who);
     endPowerCardTurn(g, who);
   }
   return g;
@@ -497,7 +593,39 @@ function drawCards(g: Game, who: number, n: number, forced: boolean): Card | nul
   return last;
 }
 
+function drawSpecificKind(g: Game, who: number, kind: Kind, count: number): void {
+  for (let i = 0; i < count; i++) {
+    let index = g.draw.findIndex((card) => card.kind === kind);
+    if (index < 0 && g.discard.length > 1) {
+      const top = g.discard.pop()!;
+      g.draw = shuffle(g.discard);
+      g.discard = [top];
+      g.events.push({ t: "reshuffle" });
+      index = g.draw.findIndex((card) => card.kind === kind);
+    }
+    let card: Card;
+    if (index >= 0) {
+      card = g.draw.splice(index, 1)[0];
+    } else if (g.draw.length) {
+      const source = g.draw.pop()!;
+      card = { ...source, color: "wild", kind, n: 0 };
+    } else {
+      const existingIds = [
+        ...g.hands.flatMap((hand) => hand.map((held) => held.id)),
+        ...g.discard.map((held) => held.id),
+        ...g.powerHands.flatMap((hand) => hand.map((held) => held.id)),
+        ...g.powerDraw.map((held) => held.id),
+        ...g.powerObsolete.map((held) => held.id),
+      ];
+      card = { id: Math.max(0, ...existingIds) + 1, color: "wild", kind, n: 0 };
+    }
+    g.hands[who].push(card);
+  }
+  if (count) g.events.push({ t: "draw", who, count, forced: true });
+}
+
 export function drawTurn(g0: Game, who: number): Game {
+  if (g0.peek && g0.peek.until > Date.now()) return g0;
   const g = clone(g0);
   const c = drawCards(g, who, 1, false);
   g.drew = true;
@@ -507,6 +635,7 @@ export function drawTurn(g0: Game, who: number): Game {
 }
 
 export function passTurn(g0: Game, who: number): Game {
+  if (g0.peek && g0.peek.until > Date.now()) return g0;
   const g = clone(g0);
   g.events.push({ t: "pass", by: who });
   g.drew = false;
@@ -518,8 +647,9 @@ export function passTurn(g0: Game, who: number): Game {
 }
 
 export function playCard(g0: Game, who: number, cardId: number, chosen?: Color): Game {
+  if (g0.peek && g0.peek.until > Date.now()) return g0;
   const g = clone(g0);
-  const hand = g.hands[who];
+  let hand = g.hands[who];
   const i = hand.findIndex((c) => c.id === cardId);
   if (i < 0) return g0;
   const card = hand.splice(i, 1)[0];
@@ -581,7 +711,11 @@ export function playCard(g0: Game, who: number, cardId: number, chosen?: Color):
     g.events.push({ t: "win", by: who, bonus });
     return g;
   }
-  if (hand.length === 1) g.events.push({ t: "uno", by: who });
+  if (hand.length === 1) {
+    g.events.push({ t: "uno", by: who });
+    triggerLastCardSwap(g, who);
+    hand = g.hands[who];
+  }
 
   switch (card.kind) {
     case "skip":
@@ -595,11 +729,18 @@ export function playCard(g0: Game, who: number, cardId: number, chosen?: Color):
       break;
     case "d2":
       break;
-    case "w4":
-      drawCards(g, n, 4, true);
+    case "w4": {
+      const arsenalIndex = g.powerHands[n].findIndex((power) => power.kind === "draw-four-arsenal");
+      if (arsenalIndex >= 0) {
+        consumePowerCard(g, n, arsenalIndex);
+        drawSpecificKind(g, n, "w4", 4);
+      } else {
+        drawCards(g, n, 4, true);
+      }
       g.events.push({ t: "skip", who: n });
       g.cur = nextIdx(g, who, 2);
       break;
+    }
     default:
       g.cur = n;
   }
@@ -622,6 +763,7 @@ export function chooseColor(hand: Card[]): Color {
 }
 
 export function aiStep(g: Game): Game {
+  if (g.peek && g.peek.until > Date.now()) return g;
   const who = g.cur;
   const hand = g.hands[who];
   if (g.pendingColorFor === who) return chooseGameColor(g, who, chooseColor(hand));
@@ -629,6 +771,17 @@ export function aiStep(g: Game): Game {
   if (swap && canUsePowerCard(g, who, swap.id)) return usePowerCard(g, who, swap.id);
   const handShuffle = g.powerHands[who]?.find((power) => power.kind === "shuffle-opponent-hands");
   if (handShuffle && canUsePowerCard(g, who, handShuffle.id)) return usePowerCard(g, who, handShuffle.id);
+  const lowestPeek = g.powerHands[who]?.find((power) => power.kind === "peek-lowest-hand");
+  if (lowestPeek && canUsePowerCard(g, who, lowestPeek.id)) return usePowerCard(g, who, lowestPeek.id);
+  const tablePeek = g.powerHands[who]?.find((power) => power.kind === "peek-all-hands");
+  if (tablePeek && canUsePowerCard(g, who, tablePeek.id)) return usePowerCard(g, who, tablePeek.id);
+  const handSwap = g.powerHands[who]?.find((power) => power.kind === "swap-hand");
+  if (handSwap && canUsePowerCard(g, who, handSwap.id)) {
+    const target = g.hands.map((cards, seat) => ({ seat, count: cards.length }))
+      .filter(({ seat }) => seat !== who)
+      .sort((a, b) => b.count - a.count)[0];
+    if (target) return usePowerCard(g, who, handSwap.id, undefined, target.seat);
+  }
   const clear = g.powerHands[who]?.find((power) => power.kind === "clear-color");
   if (clear && canUsePowerCard(g, who, clear.id)) {
     const color = chooseColor(hand);

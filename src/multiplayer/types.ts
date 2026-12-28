@@ -32,12 +32,15 @@ export interface MultiplayerPlayer {
 
 export type MultiplayerNotice =
   | { id: number; kind: "draw-penalty"; count: number }
-  | { id: number; kind: "reverse" };
+  | { id: number; kind: "reverse" }
+  | { id: number; kind: "hand-swap"; automatic: boolean };
 
 export interface MultiplayerGameState {
   hand: Card[];
   powerCards: PowerCard[];
   drawFourSwapAvailable: boolean;
+  peekHands: Record<string, Card[]> | null;
+  peekUntil: number | null;
   notice: MultiplayerNotice | null;
   dealerId: string;
   chooseColorPending: boolean;
@@ -75,4 +78,4 @@ export type RoomAction =
   | { type: "pass" }
   | { type: "choose-color"; color: Color }
   | { type: "play"; cardId: number; color?: Color }
-  | { type: "use-power"; powerCardId: number; color?: Color };
+  | { type: "use-power"; powerCardId: number; color?: Color; targetPlayerId?: string };

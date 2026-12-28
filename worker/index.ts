@@ -328,6 +328,7 @@ export class RoomDurableObject {
 
     if (game.pendingColorFor != null) return this.sendError(socket, "Choose a colour before taking your turn.");
     if (game.cur !== seat) return this.sendError(socket, "It is not your turn.");
+    if (game.peek && game.peek.until > Date.now()) return this.sendError(socket, "Finish your secret peek before taking your turn.");
 
     if (action.type === "use-power") {
       if (typeof action.powerCardId !== "number" || !canUsePowerCard(game, seat, action.powerCardId)) {
@@ -337,7 +338,10 @@ export class RoomDurableObject {
       if (power?.kind === "clear-color" && (!isColor(action.color) || !getPowerCardColors(game, seat).includes(action.color))) {
         return this.sendError(socket, "Choose a colour in your hand.");
       }
-      const nextGame = usePowerCard(game, seat, action.powerCardId, action.color as Color | undefined);
+      const targetSeat = typeof action.targetPlayerId === "string"
+        ? room.players.findIndex((player) => player.id === action.targetPlayerId)
+        : undefined;
+      const nextGame = usePowerCard(game, seat, action.powerCardId, action.color as Color | undefined, targetSeat);
       if (nextGame === game) return this.sendError(socket, "Choose valid cards for that Power Card.");
       room.game = nextGame;
       if (room.game.winner != null) room.status = "finished";
@@ -413,15 +417,24 @@ export class RoomDurableObject {
       isDealer: index === game.dealer,
     }));
     const forcedDraw = game.events.find((event) => event.t === "draw" && event.forced);
+    const handSwap = game.events.find((event) => event.t === "hands-swapped");
     const notice = forcedDraw?.t === "draw" && room.players[forcedDraw.who]?.id === viewerId
       ? { id: game.tick, kind: "draw-penalty" as const, count: forcedDraw.count }
-      : game.events.some((event) => event.t === "reverse")
-        ? { id: game.tick, kind: "reverse" as const }
-        : null;
+      : handSwap?.t === "hands-swapped"
+        ? { id: game.tick, kind: "hand-swap" as const, automatic: handSwap.automatic }
+        : game.events.some((event) => event.t === "reverse")
+          ? { id: game.tick, kind: "reverse" as const }
+          : null;
+    const peekActive = game.peek?.owner === seat && game.peek.until > Date.now();
+    const peekHands = peekActive && game.peek
+      ? Object.fromEntries(game.peek.targets.map((target) => [room.players[target]?.id, game.hands[target] ?? []]).filter(([id]) => typeof id === "string")) as Record<string, Card[]>
+      : null;
     result.game = {
       hand: game.hands[seat] ?? [],
       powerCards: game.powerHands[seat] ?? [],
       drawFourSwapAvailable: game.hands.some((hand, index) => index !== seat && hand.some((card) => card.kind === "w4")),
+      peekHands,
+      peekUntil: peekActive && game.peek ? game.peek.until : null,
       notice,
       dealerId: room.players[game.dealer]?.id ?? "",
       chooseColorPending: game.pendingColorFor === seat,

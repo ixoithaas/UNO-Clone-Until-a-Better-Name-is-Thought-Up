@@ -291,7 +291,9 @@ function LiveGame({
 }) {
   const [wildCardId, setWildCardId] = useState<number | null>(null);
   const [powerColorId, setPowerColorId] = useState<number | null>(null);
+  const [powerTargetId, setPowerTargetId] = useState<number | null>(null);
   const [powerAnimationKey, setPowerAnimationKey] = useState(0);
+  const [peekClock, setPeekClock] = useState(Date.now());
   const [visibleNotice, setVisibleNotice] = useState<{ id: number; text: string; color: string } | null>(null);
   const lastNoticeId = useRef<number | null>(null);
 
@@ -301,16 +303,27 @@ function LiveGame({
     lastNoticeId.current = notice.id;
     const nextNotice = notice.kind === "reverse"
       ? { id: notice.id, text: "REVERSE!", color: "#1664d6" }
-      : { id: notice.id, text: `+${notice.count}`, color: "#e5312b" };
+      : notice.kind === "hand-swap"
+        ? { id: notice.id, text: notice.automatic ? "UNO AMBUSH!" : "HAND EXCHANGE!", color: "#c084fc" }
+        : { id: notice.id, text: `+${notice.count}`, color: "#e5312b" };
     setVisibleNotice(nextNotice);
     window.setTimeout(() => {
       setVisibleNotice((current) => current?.id === notice.id ? null : current);
     }, 1400);
   }, [game.notice]);
 
+  useEffect(() => {
+    if (game.peekUntil == null) return;
+    setPeekClock(Date.now());
+    const timer = window.setInterval(() => setPeekClock(Date.now()), 60);
+    return () => window.clearInterval(timer);
+  }, [game.peekUntil]);
+
+  const peekPending = game.peekUntil != null && game.peekUntil > peekClock;
+  const peekSeconds = peekPending && game.peekUntil != null ? Math.ceil((game.peekUntil - peekClock) / 1000) : 0;
   const me = game.players.find((player) => player.id === viewerId);
   const choosingOpeningColor = game.currentPlayerId === viewerId && game.chooseColorPending && game.winnerId == null;
-  const myTurn = game.currentPlayerId === viewerId && !game.chooseColorPending && game.winnerId == null;
+  const myTurn = game.currentPlayerId === viewerId && !game.chooseColorPending && !peekPending && game.winnerId == null;
   const choosingColor = choosingOpeningColor || wildCardId != null || powerColorId != null;
   const hand = useMemo(() => sortHand(game.hand), [game.hand]);
   const playable = useMemo(() => new Set(game.playableIds), [game.playableIds]);
@@ -335,12 +348,40 @@ function LiveGame({
       setPowerColorId(powerCardId);
       return;
     }
+    if (selection === "player") {
+      setPowerTargetId(powerCardId);
+      return;
+    }
     if (power.kind === "shuffle-opponent-hands") setPowerAnimationKey((key) => key + 1);
     send({ type: "use-power", powerCardId });
   };
 
   return (
     <div className="pop-in my-auto flex w-full flex-col items-center gap-4 py-4">
+      {peekPending && game.peekHands && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10071deF] p-4 backdrop-blur-md">
+          <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-purple-200/40 bg-[#1a0d2e] p-5 shadow-2xl shadow-purple-950/60">
+            <div className="mb-5 text-center">
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-purple-200">Incognito peek · {peekSeconds}s</p>
+              <h2 className="mt-1 font-display text-3xl text-white">Remember what you see</h2>
+              <p className="mt-1 text-sm text-white/60">Only you can see these hands.</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {Object.entries(game.peekHands).map(([playerId, cards]) => {
+                const player = game.players.find((candidate) => candidate.id === playerId);
+                return (
+                  <section key={playerId} className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                    <h3 className="mb-2 text-center font-bold">{player?.name ?? "Opponent"} · {cards.length} cards</h3>
+                    <div className="flex flex-wrap justify-center gap-1">
+                      {sortHand(cards).map((card) => <Card key={card.id} card={card} size={Math.min(52, cardSize * 0.62)} />)}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
       {powerAnimationKey > 0 && (
         <PowerCardAnimation key={powerAnimationKey} onComplete={() => setPowerAnimationKey(0)} />
       )}
@@ -352,7 +393,7 @@ function LiveGame({
       <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Room {room.code}</p>
-          <p className="font-bold">{choosingOpeningColor ? "Choose the opening colour" : currentPlayer?.id === viewerId ? "Your turn" : `${currentPlayer?.name ?? "Player"}’s turn`}</p>
+          <p className="font-bold">{choosingOpeningColor ? "Choose the opening colour" : currentPlayer?.id === viewerId ? peekPending ? `Secret peek · ${peekSeconds}s` : "Your turn" : `${currentPlayer?.name ?? "Player"}’s turn`}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${connected ? "bg-green-400/15 text-green-200" : "bg-amber-300/15 text-amber-100"}`}>
           {connected ? "LIVE" : "RECONNECTING"}
@@ -425,7 +466,7 @@ function LiveGame({
         {me?.isDealer && <span className="dealer-tag">DEALER</span>}
       </div>
 
-      {game.winnerId == null && !game.chooseColorPending && powerColorId == null && (
+      {game.winnerId == null && !game.chooseColorPending && powerColorId == null && powerTargetId == null && (
         <PowerCardTray
           cards={game.powerCards.map((power) => {
             const info = POWER_CARD_INFO[power.kind];
@@ -443,6 +484,27 @@ function LiveGame({
             };
           })}
         />
+      )}
+
+      {powerTargetId != null && (
+        <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-white/20 bg-[#1a0d2e] p-5 shadow-2xl">
+            <h2 className="mb-2 text-center font-display text-2xl text-white">Choose a hand to swap</h2>
+            <p className="mb-4 text-center text-sm text-white/65">This uses your turn.</p>
+            <div className="grid gap-2">
+              {opponents.map((player) => (
+                <button key={player.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-bold hover:bg-white/10" onClick={() => {
+                  send({ type: "use-power", powerCardId: powerTargetId, targetPlayerId: player.id });
+                  setPowerTargetId(null);
+                }}>
+                  <span>{player.name}</span>
+                  <span className="text-xs text-white/60">{player.handCount} cards</span>
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-ghost mt-4 w-full" onClick={() => setPowerTargetId(null)}>Cancel</button>
+          </div>
+        </div>
       )}
 
       {powerColorId != null && (
