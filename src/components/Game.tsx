@@ -22,9 +22,9 @@ import {
   type Game,
   type GEvent,
 } from "../game/logic";
-import { addScore, clearScores, getMuted, getName, loadScores, setMutedStore, setName as storeName, type ScoreEntry } from "../game/storage";
+import { addScore, clearScores, getName, loadScores, setName as storeName, type ScoreEntry } from "../game/storage";
 import { sanitizePlayerName } from "../game/names";
-import { buzz, setMuted as audioMuted, sfx, unlock } from "../game/audio";
+import { buzz } from "../game/haptics";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
 import { PowerCardTray } from "./PowerCardTray";
@@ -125,7 +125,7 @@ function OpponentSeat({
             <span key={count} className="count-badge">
               {count}
             </span>
-            {count === 1 && <span className="uno-tag">UNO</span>}
+            {count === 1 && <span className="final-card-tag">FINAL</span>}
           </div>
         </div>
         {dealer && <span className="dealer-tag">DEALER</span>}
@@ -163,7 +163,6 @@ export default function GameApp() {
   const [paused, setPaused] = useState(false);
   const [g, setG] = useState<Game>(() => newGame());
   const [name, setNameState] = useState(() => sanitizePlayerName(getName()));
-  const [muted, setMutedState] = useState(() => getMuted());
   const [scores, setScores] = useState<ScoreEntry[]>(() => loadScores());
   const [result, setResult] = useState<{ id: string; rank: number }>({ id: "", rank: 0 });
   const [matchId, setMatchId] = useState(0);
@@ -222,11 +221,6 @@ export default function GameApp() {
   const handWidth = Math.max(0, size.w - handGutter * 2);
 
   /* ---------- helpers ---------- */
-  useEffect(() => {
-    audioMuted(muted);
-    setMutedStore(muted);
-  }, [muted]);
-
   const commit = useCallback((n: Game) => {
     gRef.current = n;
     if (n.peek) setPeekClock(Date.now());
@@ -275,34 +269,29 @@ export default function GameApp() {
           });
           addFx([{ kind: "burst", parts }], 750);
           if (e.by === 0) {
-            sfx.play(e.combo);
             buzz(10);
             const txt = `+${e.pts}`;
             addFx([{ kind: "score", text: txt, sub: e.combo >= 2 ? `COMBO ×${e.combo}` : e.quick ? "QUICK!" : "" }], 1000);
-          } else sfx.oppPlay();
-          if (e.card.kind === "wild" || e.card.kind === "w4") sfx.wild();
+          }
           break;
         }
         case "skip":
           if (lastKind === "skip") {
-            sfx.skip();
             showBanner("SKIP!", "#f6c910");
             if (e.who === 0) buzz([30, 40, 30]);
           }
           break;
         case "reverse":
-          sfx.reverse();
           showBanner("REVERSE!", "#1664d6");
           break;
         case "draw":
           if (e.forced) {
-            sfx.heavy();
             showBanner(`+${e.count}`, "#e5312b");
             if (e.who === 0) {
               kick();
               buzz([60, 30, 60]);
             }
-          } else sfx.draw();
+          }
           if (e.who !== 0) {
             const dx = (e.who - 2) * (size.w / 3) + tw * 0.5 + 14;
             const dy = -size.h * 0.3;
@@ -313,19 +302,17 @@ export default function GameApp() {
           }
           break;
         case "uno":
-          sfx.uno();
-          showBanner("UNO!", "#e5312b");
+          showBanner("FINAL CARD!", "#e5312b");
           if (e.by !== 0) buzz(30);
           break;
         case "reshuffle":
           showBanner("RESHUFFLE", "#8b5cf6");
           break;
         case "hands-swapped":
-          showBanner(e.automatic ? "UNO AMBUSH!" : "HAND EXCHANGE!", "#c084fc");
+          showBanner(e.automatic ? "FINAL CARD AMBUSH!" : "HAND EXCHANGE!", "#c084fc");
           break;
         case "win":
           if (e.by === 0) {
-            sfx.win();
             buzz([40, 40, 40, 40, 120]);
             addFx(
               [
@@ -346,13 +333,11 @@ export default function GameApp() {
             );
             showBanner("YOU WIN!", "#f6c910");
           } else {
-            sfx.lose();
             showBanner(`${PLAYER_NAMES[e.by]} WINS`, "#e5312b");
           }
           break;
       }
     }
-    if (g.cur === 0 && prevCur.current !== 0 && g.winner == null && g.tick > 0) sfx.turn();
     prevCur.current = g.cur;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.tick, matchId]);
@@ -408,8 +393,6 @@ export default function GameApp() {
 
   /* ---------- flow ---------- */
   const startMatch = useCallback(() => {
-    unlock();
-    sfx.click();
     const n = sanitizePlayerName(name) || "Player";
     setNameState(n);
     storeName(n);
@@ -431,7 +414,6 @@ export default function GameApp() {
   }, [name]);
 
   const toMenu = useCallback(() => {
-    sfx.click();
     setScreen("menu");
     setPaused(false);
     setPicker(null);
@@ -442,12 +424,10 @@ export default function GameApp() {
     if (screen !== "play" || gRef.current.winner != null) return;
     setPicker(null);
     setPaused(true);
-    sfx.click();
   }, [screen]);
   const resume = useCallback(() => {
     gRef.current.turnStart = Date.now();
     setPaused(false);
-    sfx.click();
   }, []);
 
   useEffect(() => {
@@ -466,7 +446,6 @@ export default function GameApp() {
   const selIdx = sel >= myHand.length ? myHand.length - 1 : sel;
 
   const badTap = useCallback((id: number) => {
-    sfx.bad();
     buzz(25);
     setShake((s) => ({ id, n: (s?.n ?? 0) + 1 }));
   }, []);
@@ -504,7 +483,6 @@ export default function GameApp() {
     if (!canUsePowerCard(cur, 0, powerCardId)) return;
     const card = cur.powerHands[0].find((power) => power.id === powerCardId);
     if (!card) return;
-    sfx.click();
     if (POWER_CARD_INFO[card.kind].selection === "color") {
       setPowerColorId(card.id);
       return;
@@ -521,7 +499,6 @@ export default function GameApp() {
     const cur = gRef.current;
     if (screen !== "play" || paused || peekActive || picker || cur.pendingColorFor === 0 || cur.cur !== 0 || cur.winner != null) return;
     if (cur.drew) {
-      sfx.click();
       commit(passTurn(cur, 0));
       return;
     }
@@ -538,7 +515,6 @@ export default function GameApp() {
       const step = n > 1 ? Math.min(cw * 0.78, avail / (n - 1)) : 0;
       const dense = step < cw * 0.42;
       if (!dense || sel === idx) return attemptPlay(idx, false);
-      sfx.click();
       setSel(idx);
     },
     [attemptPlay, size.w, cw, sel]
@@ -609,9 +585,6 @@ export default function GameApp() {
                 </div>
               )}
             </div>
-            <button className="hud-btn" tabIndex={-1} onClick={() => setMutedState((m) => !m)} aria-label="Mute">
-              {muted ? "🔇" : "🔊"}
-            </button>
             <button
               className={`hud-btn ${armed ? "armed" : ""}`}
               tabIndex={-1}
@@ -795,7 +768,7 @@ export default function GameApp() {
                   <span key={myHand.length} className="count-badge">
                     {myHand.length}
                   </span>
-                  {myHand.length === 1 && <span className="uno-tag">UNO</span>}
+                  {myHand.length === 1 && <span className="final-card-tag">FINAL</span>}
                 </div>
               </div>
               {g.dealer === 0 && <span className="dealer-tag">DEALER</span>}
@@ -877,7 +850,6 @@ export default function GameApp() {
         <ColorPicker
           colors={powerColorId == null ? COLORS : getPowerCardColors(g, 0)}
           onPick={(c) => {
-            sfx.click();
             if (powerColorId != null) {
               const cur = gRef.current;
               commit(usePowerCard(cur, 0, powerColorId, c));
@@ -908,8 +880,6 @@ export default function GameApp() {
           onResume={resume}
           onRestart={startMatch}
           onQuit={toMenu}
-          muted={muted}
-          onMute={() => setMutedState((m) => !m)}
         />
       )}
 

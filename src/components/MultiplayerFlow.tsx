@@ -304,7 +304,7 @@ function LiveGame({
     const nextNotice = notice.kind === "reverse"
       ? { id: notice.id, text: "REVERSE!", color: "#1664d6" }
       : notice.kind === "hand-swap"
-        ? { id: notice.id, text: notice.automatic ? "UNO AMBUSH!" : "HAND EXCHANGE!", color: "#c084fc" }
+        ? { id: notice.id, text: notice.automatic ? "FINAL CARD AMBUSH!" : "HAND EXCHANGE!", color: "#c084fc" }
         : { id: notice.id, text: `+${notice.count}`, color: "#e5312b" };
     setVisibleNotice(nextNotice);
     window.setTimeout(() => {
