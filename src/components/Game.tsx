@@ -25,6 +25,7 @@ import {
 import { addScore, clearScores, getName, loadScores, setName as storeName, type ScoreEntry } from "../game/storage";
 import { sanitizePlayerName } from "../game/names";
 import { buzz } from "../game/haptics";
+import { setMatchInProgress } from "../appUpdates";
 import { Card, CardBack } from "./Card";
 import { Hand } from "./Hand";
 import { PowerCardTray } from "./PowerCardTray";
@@ -199,6 +200,10 @@ export default function GameApp() {
       cancelAnimationFrame(raf);
     };
   }, []);
+
+  useEffect(() => {
+    setMatchInProgress(screen === "play" && g.winner == null);
+  }, [screen, g.winner]);
 
   useEffect(() => {
     if (!g.peek) return;
