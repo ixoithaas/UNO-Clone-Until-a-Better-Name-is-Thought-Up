@@ -33,7 +33,8 @@ export interface MultiplayerPlayer {
 export type MultiplayerNotice =
   | { id: number; kind: "draw-penalty"; count: number }
   | { id: number; kind: "reverse" }
-  | { id: number; kind: "hand-swap"; automatic: boolean };
+  | { id: number; kind: "hand-swap"; automatic: boolean }
+  | { id: number; kind: "final-card" };
 
 export interface MultiplayerGameState {
   hand: Card[];

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Card, CardBack } from "./Card";
 import { PowerCardTray } from "./PowerCardTray";
 import { PowerCardAnimation } from "./PowerCardAnimation";
+import "./multiplayer.css";
 import { setMatchInProgress } from "../appUpdates";
 import { COLORS, COLOR_HEX, POWER_CARD_INFO, sortHand, type Color } from "../game/logic";
 import {
@@ -126,8 +127,8 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#10081d] text-white">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(46,24,79,0.8),transparent_68%)]" />
-      <div className="relative mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-4 sm:px-7 sm:py-6">
-        <header className="flex items-center justify-between gap-3">
+      <div className={`relative mx-auto flex min-h-full w-full flex-col ${phase === "game" ? "max-w-none px-2 py-2 sm:px-4 sm:py-3" : "max-w-3xl px-4 py-4 sm:px-7 sm:py-6"}`}>
+        <header className={phase === "game" ? "hidden" : "flex items-center justify-between gap-3"}>
           <button className="btn btn-ghost !px-4 !py-2" onClick={phase === "home" ? onBack : leave}>
             ← {phase === "home" ? "Menu" : "Leave room"}
           </button>
@@ -311,7 +312,9 @@ function LiveGame({
       ? { id: notice.id, text: "REVERSE!", color: "#1664d6" }
       : notice.kind === "hand-swap"
         ? { id: notice.id, text: notice.automatic ? "FINAL CARD AMBUSH!" : "HAND EXCHANGE!", color: "#c084fc" }
-        : { id: notice.id, text: `+${notice.count}`, color: "#e5312b" };
+        : notice.kind === "final-card"
+          ? { id: notice.id, text: "FINAL CARD!", color: "#f6c910" }
+          : { id: notice.id, text: `+${notice.count}`, color: "#e5312b" };
     setVisibleNotice(nextNotice);
     window.setTimeout(() => {
       setVisibleNotice((current) => current?.id === notice.id ? null : current);
@@ -338,8 +341,17 @@ function LiveGame({
   const opponents = game.players.filter((player) => player.id !== viewerId);
   const positions = opponents.map((player, index) => ({
     player,
-    place: opponents.length === 1 ? "top" : index === 0 ? "left" : index === 1 ? "top" : "right",
+    place: opponents.length === 1 ? "top" : opponents.length === 2 ? (index === 0 ? "left" : "right") : index === 0 ? "left" : index === 1 ? "top" : "right",
   }));
+  const directionLabel = game.direction === 1 ? "Clockwise" : "Counter-clockwise";
+  const statusText = choosingOpeningColor
+    ? "Choose the opening colour"
+    : peekPending
+      ? `Secret peek · ${peekSeconds}s`
+      : myTurn
+        ? game.drawn ? "Card drawn · play it or pass" : "Your turn · play a card or draw"
+        : `${currentPlayer?.name ?? "Player"}'s turn`;
+  const activeColor = COLOR_HEX[game.activeColor];
 
   const tryPlay = (cardId: number, color?: Color) => {
     send(color ? { type: "play", cardId, color } : { type: "play", cardId });
@@ -363,7 +375,7 @@ function LiveGame({
   };
 
   return (
-    <div className="pop-in my-auto flex w-full flex-col items-center gap-4 py-4">
+    <div className="mp-game-shell pop-in flex w-full flex-1 min-h-0 flex-col items-center gap-2 py-1">
       {peekPending && game.peekHands && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10071deF] p-4 backdrop-blur-md">
           <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-purple-200/40 bg-[#1a0d2e] p-5 shadow-2xl shadow-purple-950/60">
@@ -396,80 +408,94 @@ function LiveGame({
           <div className="banner-text" style={{ ["--bc" as any]: visibleNotice.color }}>{visibleNotice.text}</div>
         </div>
       )}
-      <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">Room {room.code}</p>
-          <p className="font-bold">{choosingOpeningColor ? "Choose the opening colour" : currentPlayer?.id === viewerId ? peekPending ? `Secret peek · ${peekSeconds}s` : "Your turn" : `${currentPlayer?.name ?? "Player"}’s turn`}</p>
+      <div className="mp-hud">
+        <button className="hud-btn" onClick={onLeave} aria-label="Leave match">←</button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/45">Room {room.code}</p>
+          <p className="truncate font-display text-lg sm:text-xl">{statusText}</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${connected ? "bg-green-400/15 text-green-200" : "bg-amber-300/15 text-amber-100"}`}>
-          {connected ? "LIVE" : "RECONNECTING"}
-        </span>
+        <span className={`mp-live-pill ${connected ? "is-live" : ""}`}><i />{connected ? "LIVE" : "RECONNECTING"}</span>
       </div>
 
-      <div className="flex min-h-20 w-full flex-wrap items-center justify-center gap-2">
+      <section className="mp-table-arena" aria-label="Multiplayer game table">
+        <div className="mp-table-felt" />
+        <div className="mp-seat mp-seat-you" style={{ "--seat-accent": "#f6c910" } as CSSProperties}>
+          <div className={`mp-seat-profile ${myTurn && game.winnerId == null ? "active" : ""}`}>
+            <div className="avatar" style={{ background: "#f6c910", color: "#251333" }}>{me?.name.slice(0, 1).toUpperCase() ?? "🙂"}</div>
+            <div className="min-w-0"><p className="seat-name">{me?.name ?? "You"}</p><div className="seat-count"><span className="count-badge">{hand.length}</span>{hand.length === 1 && <span className="final-card-tag">FINAL</span>}</div></div>
+            {me?.isDealer && <span className="dealer-tag">DEALER</span>}
+          </div>
+        </div>
         {positions.map(({ player, place }) => (
-          <div key={player.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
-            <div className="avatar" style={{ background: player.isHost ? "#f6c910" : "#1664d6" }}>{player.name.slice(0, 1).toUpperCase()}</div>
-            <span className="max-w-24 truncate text-sm font-bold">{player.name}</span>
-            <span className="text-xs text-white/60">{player.handCount} cards · {place}</span>
-            {player.isDealer && <span className="dealer-tag">DEALER</span>}
+          <div key={player.id} className={`mp-seat mp-seat-${place}`} style={{ "--seat-accent": player.isHost ? "#f6c910" : "#8b7aff" } as CSSProperties}>
+            <div className={`mp-seat-profile ${player.id === game.currentPlayerId && game.winnerId == null ? "active" : ""}`}>
+              <div className="avatar" style={{ background: player.isHost ? "#f6c910" : "#7962d8", color: "white" }}>{player.name.slice(0, 1).toUpperCase()}</div>
+              <div className="min-w-0"><p className="seat-name">{player.name}</p><div className="seat-count"><span className="count-badge">{player.handCount}</span><span className="text-[10px] text-white/60">cards</span>{player.handCount === 1 && <span className="final-card-tag">FINAL</span>}</div></div>
+              {player.isDealer && <span className="dealer-tag">DEALER</span>}
+            </div>
+            <div className="mp-seat-fan" aria-label={`${player.handCount} hidden cards`}>
+              {Array.from({ length: Math.min(player.handCount, 7) }, (_, index) => <span key={index} style={{ transform: `translateX(${index * 9}px) rotate(${(index - 3) * 4}deg)`, zIndex: index }}><CardBack size={Math.min(45, cardSize * 0.46)} /></span>)}
+              {player.handCount > 7 && <b>+{player.handCount - 7}</b>}
+            </div>
           </div>
         ))}
-      </div>
 
-      <div className="flex min-h-56 w-full flex-1 items-center justify-center gap-5 sm:gap-9">
-        <div className="relative">
-          <CardBack size={cardSize} />
-          <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2 text-[10px] font-bold">{game.drawCount}</span>
+        <div className="mp-table-center">
+          <div className="mp-turn-ring" style={{ "--active-color": activeColor } as CSSProperties}>
+            <div className="mp-piles">
+              <button className={`mp-draw-pile ${myTurn && !game.drawn ? "is-available" : ""}`} disabled={!myTurn || game.drawn} onClick={() => send({ type: "draw" })} aria-label="Draw a card">
+                {[2, 1, 0].map((layer) => <span key={layer} style={{ transform: `translate(${layer * 2}px, ${-layer * 2}px)` }}><CardBack size={cardSize} /></span>)}
+                <small>{game.drawCount} left</small>
+              </button>
+              {game.discard.length > 0 && <div className="mp-discard-pile">
+                {game.discard.slice(-3).map((card, index) => <span key={card.id} style={{ transform: `rotate(${(card.id % 13) - 6}deg) translate(${index * 2}px, ${-index * 2}px)`, zIndex: index }}><Card card={card} size={cardSize} /></span>)}
+              </div>}
+            </div>
+            <div className="mp-color-indicator"><i style={{ background: activeColor }} />{game.activeColor}</div>
+          </div>
+          <div className="mp-direction"><span>{game.direction === 1 ? "↻" : "↺"}</span><small>{directionLabel}</small></div>
+          {myTurn && <div className="mp-turn-hint">{game.drawn ? "Play the drawn card or pass" : "Play a card or tap the deck to draw"}</div>}
         </div>
-        {game.discard.length > 0 && <Card card={game.discard[game.discard.length - 1]} size={cardSize} />}
-        <div className="ml-2 flex flex-col items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-widest text-white/60">Direction</span>
-          <span className="font-display text-3xl" style={{ color: COLOR_HEX[game.activeColor] }}>{game.direction === 1 ? "↻" : "↺"}</span>
-        </div>
-      </div>
+      </section>
 
-      {game.winnerId ? (
-        <div className="rounded-2xl border border-yellow-300/40 bg-yellow-300/10 px-5 py-3 text-center">
-          <p className="font-display text-2xl text-yellow-200">{game.players.find((player) => player.id === game.winnerId)?.name ?? "A player"} wins!</p>
+      {game.winnerId && (
+        <div className="mp-winner-banner">
+          <p>{game.players.find((player) => player.id === game.winnerId)?.name ?? "A player"} wins!</p>
           <button className="btn btn-ghost mt-2" onClick={onLeave}>Return to menu</button>
-        </div>
-      ) : (
-        <div className="flex min-h-16 flex-wrap items-center justify-center gap-2">
-          <button className="btn btn-ghost" disabled={!myTurn || game.drawn} onClick={() => send({ type: "draw" })}>Draw card</button>
-          <button className="btn btn-primary" disabled={!myTurn || !game.drawn} onClick={() => send({ type: "pass" })}>Pass turn</button>
-          {myTurn && <span className="text-sm font-bold text-green-200">Your turn</span>}
         </div>
       )}
 
+      <div className="mp-action-row">
+        <button className="btn btn-ghost" disabled={!myTurn || game.drawn} onClick={() => send({ type: "draw" })}>Draw card</button>
+        <button className="btn btn-primary" disabled={!myTurn || !game.drawn} onClick={() => send({ type: "pass" })}>Pass turn ⏭</button>
+        {!myTurn && !game.winnerId && <span className="mp-wait-copy">Waiting for {currentPlayer?.name ?? "player"}…</span>}
+      </div>
+
       {error && <p className="w-full rounded-xl bg-red-500/15 p-3 text-center text-sm text-red-200">{error}</p>}
 
-      <div className={`w-full overflow-x-auto pb-2 ${choosingColor ? "color-choice-open" : ""}`}>
-        <div className="flex min-w-max items-end justify-center gap-1 px-3">
-          {hand.map((card) => {
-            const allowed = playable.has(card.id);
-            return (
-              <button
-                key={card.id}
-                aria-label={`Play ${card.color} ${card.kind === "num" ? card.n : card.kind}`}
-                className={`transition duration-150 ${choosingColor ? "" : !myTurn ? "opacity-50 grayscale" : allowed ? "hover:-translate-y-2" : "opacity-70"}`}
-                style={choosingColor ? { opacity: 1, filter: "none" } : undefined}
-                disabled={!myTurn || !allowed}
-                onClick={() => card.color === "wild" ? setWildCardId(card.id) : tryPlay(card.id)}
-              >
-                <Card card={card} size={Math.min(cardSize, 84)} />
-              </button>
-            );
-          })}
+      <div className={`mp-hand-area ${choosingColor ? "color-choice-open" : ""}`}>
+        <div className="mp-hand-caption"><span>Your hand</span><small>{hand.length} {hand.length === 1 ? "card" : "cards"} · tap a lit card to play</small></div>
+        <div className="mp-hand-scroll">
+          <div className="mp-hand-fan">
+            {hand.map((card, index) => {
+              const allowed = playable.has(card.id);
+              const middle = (hand.length - 1) / 2;
+              const offset = index - middle;
+              return (
+                <button
+                  key={card.id}
+                  aria-label={`Play ${card.color} ${card.kind === "num" ? card.n : card.kind}`}
+                  className={`mp-hand-card ${choosingColor ? "is-color-choice" : !myTurn ? "is-dimmed" : allowed ? "is-playable" : "is-unplayable"}`}
+                  style={{ transform: `translateY(${Math.pow(Math.abs(offset) / Math.max(middle, 1), 2) * 17}px) rotate(${offset * Math.min(3, 28 / Math.max(hand.length, 1))}deg)`, zIndex: index }}
+                  disabled={!myTurn || !allowed || choosingColor}
+                  onClick={() => card.color === "wild" ? setWildCardId(card.id) : tryPlay(card.id)}
+                >
+                  <Card card={card} size={Math.min(cardSize, 84)} />
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
-      <div className="flex items-center gap-3 rounded-2xl border-2 border-yellow-300/70 bg-black/60 px-4 py-2 shadow-lg shadow-yellow-300/20">
-        <div className="avatar" style={{ background: "#f6c910" }}>🙂</div>
-        <div>
-          <p className="text-xs font-bold">{me?.name ?? "You"}</p>
-          <p className="text-xs text-white/60">{hand.length} cards</p>
-        </div>
-        {me?.isDealer && <span className="dealer-tag">DEALER</span>}
       </div>
 
       {game.winnerId == null && !game.chooseColorPending && powerColorId == null && powerTargetId == null && (

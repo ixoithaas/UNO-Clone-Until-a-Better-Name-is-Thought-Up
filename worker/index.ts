@@ -418,13 +418,16 @@ export class RoomDurableObject {
     }));
     const forcedDraw = game.events.find((event) => event.t === "draw" && event.forced);
     const handSwap = game.events.find((event) => event.t === "hands-swapped");
+    const finalCard = game.events.find((event) => event.t === "play" && game.hands[event.by]?.length === 1);
     const notice = forcedDraw?.t === "draw" && room.players[forcedDraw.who]?.id === viewerId
       ? { id: game.tick, kind: "draw-penalty" as const, count: forcedDraw.count }
       : handSwap?.t === "hands-swapped"
         ? { id: game.tick, kind: "hand-swap" as const, automatic: handSwap.automatic }
         : game.events.some((event) => event.t === "reverse")
           ? { id: game.tick, kind: "reverse" as const }
-          : null;
+          : finalCard?.t === "play"
+            ? { id: game.tick, kind: "final-card" as const }
+            : null;
     const peekActive = game.peek?.owner === seat && game.peek.until > Date.now();
     const peekHands = peekActive && game.peek
       ? Object.fromEntries(game.peek.targets.map((target) => [room.players[target]?.id, game.hands[target] ?? []]).filter(([id]) => typeof id === "string")) as Record<string, Card[]>
