@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardBack } from "./Card";
 import { PowerCardTray } from "./PowerCardTray";
 import { PowerCardAnimation } from "./PowerCardAnimation";
+import { setMatchInProgress } from "../appUpdates";
 import { COLORS, COLOR_HEX, POWER_CARD_INFO, sortHand, type Color } from "../game/logic";
 import {
   connectRoom,
@@ -296,6 +297,11 @@ function LiveGame({
   const [peekClock, setPeekClock] = useState(Date.now());
   const [visibleNotice, setVisibleNotice] = useState<{ id: number; text: string; color: string } | null>(null);
   const lastNoticeId = useRef<number | null>(null);
+
+  useEffect(() => {
+    setMatchInProgress(game.winnerId == null);
+    return () => setMatchInProgress(false);
+  }, [game.winnerId]);
 
   useEffect(() => {
     const notice = game.notice;

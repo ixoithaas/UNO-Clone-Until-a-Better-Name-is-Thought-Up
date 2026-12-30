@@ -1,6 +1,9 @@
 const RECHECK_INTERVAL_MS = 5 * 60 * 1000;
 const RELOAD_MARKER_PREFIX = "wildrush.app-update-reload:";
 let checkInFlight = false;
+let matchInProgress = false;
+let pendingVersion: string | null = null;
+let pendingReloadTimer = 0;
 let notice: HTMLDivElement | null = null;
 
 interface VersionResponse {
@@ -64,6 +67,31 @@ function showUpdateNotice(version: string): void {
   notice = container;
 }
 
+function reloadForVersion(version: string): void {
+  const marker = `${RELOAD_MARKER_PREFIX}${version}`;
+  if (readReloadMarker(marker)) {
+    showUpdateNotice(version);
+    return;
+  }
+  writeReloadMarker(marker);
+  window.location.replace(cacheBustingUrl(version));
+}
+
+export function setMatchInProgress(inProgress: boolean): void {
+  matchInProgress = inProgress;
+  if (pendingReloadTimer) {
+    window.clearTimeout(pendingReloadTimer);
+    pendingReloadTimer = 0;
+  }
+  if (inProgress || !pendingVersion) return;
+
+  const version = pendingVersion;
+  pendingReloadTimer = window.setTimeout(() => {
+    pendingReloadTimer = 0;
+    if (!matchInProgress && pendingVersion === version) reloadForVersion(version);
+  }, 4000);
+}
+
 async function checkForUpdate(reloadImmediately = false): Promise<void> {
   if (!import.meta.env.PROD || checkInFlight || document.visibilityState === "hidden") return;
   checkInFlight = true;
@@ -78,20 +106,20 @@ async function checkForUpdate(reloadImmediately = false): Promise<void> {
     if (typeof payload.version !== "string" || payload.version === __APP_VERSION__) {
       if (typeof payload.version === "string") {
         clearReloadMarker(`${RELOAD_MARKER_PREFIX}${payload.version}`);
+        pendingVersion = null;
         notice?.remove();
         notice = null;
       }
       return;
     }
 
-    const marker = `${RELOAD_MARKER_PREFIX}${payload.version}`;
-    if (readReloadMarker(marker) || !reloadImmediately) {
-      showUpdateNotice(payload.version);
+    if (!reloadImmediately && matchInProgress) {
+      pendingVersion = payload.version;
       return;
     }
 
-    writeReloadMarker(marker);
-    window.location.replace(cacheBustingUrl(payload.version));
+    pendingVersion = payload.version;
+    reloadForVersion(payload.version);
   } catch {
     // Offline, blocked requests, and temporary CDN errors should not interrupt play.
   } finally {
