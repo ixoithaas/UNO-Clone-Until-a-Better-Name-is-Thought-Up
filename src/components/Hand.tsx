@@ -11,12 +11,13 @@ interface Props {
   cw: number;
   width: number;
   dealing: boolean;
+  dealingIds?: Set<number>;
   shake: { id: number; n: number } | null;
   onTap: (idx: number, pointer: string) => void;
   onMouseMove: () => void;
 }
 
-export function Hand({ hand, playable, myTurn, choosingColor, sel, cw, width, dealing, shake, onTap, onMouseMove }: Props) {
+export function Hand({ hand, playable, myTurn, choosingColor, sel, cw, width, dealing, dealingIds, shake, onTap, onMouseMove }: Props) {
   const n = hand.length;
   const ptype = useRef("mouse");
   const maxStep = cw * 0.78;
@@ -50,13 +51,13 @@ export function Hand({ hand, playable, myTurn, choosingColor, sel, cw, width, de
         return (
           <div
             key={c.id}
-            className={`hslot ${dealing ? "dealing" : ""}`}
+            className={`hslot ${dealing || dealingIds?.has(c.id) ? "dealing" : ""}`}
             style={{
               width: cw,
               height: cw * 1.5,
               transform: `translate3d(${x}px, ${y}px, 0) rotate(${rot}deg)`,
               zIndex: isSel ? 100 : i,
-              animationDelay: dealing ? `${i * 70}ms` : undefined,
+              animationDelay: dealing ? `${i * 70}ms` : dealingIds?.has(c.id) ? `${i * 35}ms` : undefined,
             }}
             onPointerDown={(e) => {
               ptype.current = e.pointerType;

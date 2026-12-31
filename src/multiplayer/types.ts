@@ -34,7 +34,10 @@ export type MultiplayerNotice =
   | { id: number; kind: "draw-penalty"; count: number }
   | { id: number; kind: "reverse" }
   | { id: number; kind: "hand-swap"; automatic: boolean }
-  | { id: number; kind: "final-card" };
+  | { id: number; kind: "final-card" }
+  | { id: number; kind: "skip" }
+  | { id: number; kind: "reshuffle" }
+  | { id: number; kind: "win"; winnerId: string; playerName: string };
 
 export interface MultiplayerGameState {
   hand: Card[];
@@ -44,6 +47,7 @@ export interface MultiplayerGameState {
   peekUntil: number | null;
   notice: MultiplayerNotice | null;
   dealerId: string;
+  lastById: string | null;
   chooseColorPending: boolean;
   discard: Card[];
   drawCount: number;
