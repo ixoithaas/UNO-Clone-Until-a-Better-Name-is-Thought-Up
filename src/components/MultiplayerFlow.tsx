@@ -220,7 +220,7 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
               <div className="mt-5 flex flex-wrap gap-2">
                 {!isHost && (
                   <button className={`btn ${me?.ready ? "btn-primary" : "btn-ghost"}`} onClick={() => send({ type: "ready", ready: !me?.ready })}>
-                    {me?.ready ? "✓ Ready — click to undo" : "I’m ready"}
+                    {me?.ready ? "Unready" : "I’m ready"}
                   </button>
                 )}
                 <button className="btn btn-ghost" onClick={() => void copyCode()}>Copy code</button>
