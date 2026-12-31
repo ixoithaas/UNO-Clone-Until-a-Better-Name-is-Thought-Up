@@ -419,6 +419,8 @@ export class RoomDurableObject {
     const forcedDraw = game.events.find((event) => event.t === "draw" && event.forced);
     const handSwap = game.events.find((event) => event.t === "hands-swapped");
     const finalCard = game.events.find((event) => event.t === "play" && game.hands[event.by]?.length === 1);
+    const lastPlay = game.events.find((event) => event.t === "play");
+    const win = game.events.find((event) => event.t === "win");
     const notice = forcedDraw?.t === "draw" && room.players[forcedDraw.who]?.id === viewerId
       ? { id: game.tick, kind: "draw-penalty" as const, count: forcedDraw.count }
       : handSwap?.t === "hands-swapped"
@@ -427,7 +429,13 @@ export class RoomDurableObject {
           ? { id: game.tick, kind: "reverse" as const }
           : finalCard?.t === "play"
             ? { id: game.tick, kind: "final-card" as const }
-            : null;
+            : win?.t === "win"
+              ? { id: game.tick, kind: "win" as const, winnerId: room.players[win.by]?.id ?? "", playerName: room.players[win.by]?.name ?? "A player" }
+              : lastPlay?.card.kind === "skip" && game.events.some((event) => event.t === "skip")
+                ? { id: game.tick, kind: "skip" as const }
+                : game.events.some((event) => event.t === "reshuffle")
+                  ? { id: game.tick, kind: "reshuffle" as const }
+                  : null;
     const peekActive = game.peek?.owner === seat && game.peek.until > Date.now();
     const peekHands = peekActive && game.peek
       ? Object.fromEntries(game.peek.targets.map((target) => [room.players[target]?.id, game.hands[target] ?? []]).filter(([id]) => typeof id === "string")) as Record<string, Card[]>
@@ -440,6 +448,7 @@ export class RoomDurableObject {
       peekUntil: peekActive && game.peek ? game.peek.until : null,
       notice,
       dealerId: room.players[game.dealer]?.id ?? "",
+      lastById: room.players[game.lastBy]?.id ?? null,
       chooseColorPending: game.pendingColorFor === seat,
       discard: game.discard,
       drawCount: game.draw.length,
