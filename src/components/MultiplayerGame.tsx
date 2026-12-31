@@ -43,7 +43,7 @@ function MultiplayerOpponentSeat({
     ? { width: fanSpan, height: cardSize * 1.65 }
     : { width: cardSize * 1.5, height: fanSpan };
   const accent = PLAYER_ACCENTS[paletteIndex % PLAYER_ACCENTS.length];
-  const avatar = PLAYER_AVATARS[paletteIndex % PLAYER_AVATARS.length];
+  const avatar = player.isBot || player.botControlled ? "🤖" : PLAYER_AVATARS[paletteIndex % PLAYER_AVATARS.length];
 
   return (
     <div className={`opponent-seat seat-${position} ${active ? "active" : ""}`} style={{ ["--ac" as string]: accent } as CSSProperties}>
@@ -56,6 +56,7 @@ function MultiplayerOpponentSeat({
             {count === 1 && <span className="final-card-tag">FINAL</span>}
           </div>
         </div>
+        {(player.isBot || player.botControlled) && <span className="dealer-tag">BOT</span>}
         {dealer && <span className="dealer-tag">DEALER</span>}
       </div>
       <div className={`seat-fan ${position === "top" ? "seat-fan-top" : "seat-fan-side"}`} style={fanStyle}>

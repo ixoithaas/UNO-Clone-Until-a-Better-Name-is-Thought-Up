@@ -197,15 +197,20 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
                 {room.players.map((player, index) => (
                   <div key={player.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 p-3">
                     <div className="grid h-10 w-10 place-items-center rounded-full border-2 border-white/15 bg-white/10 text-xl">
-                      {index === 0 ? "🙂" : ["🦊", "🐙", "🤖"][index - 1]}
+                      {player.isBot ? "🤖" : index === 0 ? "🙂" : ["🦊", "🐙", "🦊"][index - 1]}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{player.name}{player.id === session.playerId ? " (you)" : ""}</p>
-                      <p className="text-xs text-white/50">{player.isHost ? "Host" : player.connected ? "In room" : "Disconnected"}</p>
+                      <p className="text-xs text-white/50">{player.isBot ? "Bot player" : player.botControlled ? "Bot is filling in while disconnected" : player.isHost ? "Host" : player.connected ? "In room" : "Disconnected"}</p>
                     </div>
                     <span className={`rounded-full px-2.5 py-1 text-xs font-black ${player.ready ? "bg-green-400/15 text-green-200" : "bg-white/10 text-white/50"}`}>
                       {player.ready ? "READY" : "WAITING"}
                     </span>
+                    {isHost && player.isBot && (
+                      <button className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-white/65 hover:bg-white/10" onClick={() => send({ type: "remove-bot", playerId: player.id })}>
+                        Remove
+                      </button>
+                    )}
                   </div>
                 ))}
                 {Array.from({ length: Math.max(0, room.maxPlayers - room.players.length) }, (_, index) => (
@@ -223,6 +228,12 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
                     {me?.ready ? "Unready" : "I’m ready"}
                   </button>
                 )}
+                {isHost && room.maxPlayers >= 3 && (
+                  <button className="btn btn-ghost" disabled={room.players.length >= room.maxPlayers} onClick={() => send({ type: "add-bot" })}>
+                    + Add bot
+                  </button>
+                )}
+                {!isHost && room.maxPlayers >= 3 && <span className="self-center text-xs text-white/40">The host can add bots to open seats.</span>}
                 <button className="btn btn-ghost" onClick={() => void copyCode()}>Copy code</button>
                 {isHost && (
                   <button className="btn btn-primary ml-auto" disabled={!readyToStart} onClick={() => send({ type: "start" })}>
@@ -244,6 +255,7 @@ export function MultiplayerFlow({ name, onBack }: { name: string; onBack: () => 
               >
                 {MAX_PLAYERS.filter((count) => count >= room.players.length).map((count) => <option key={count} value={count}>{count} players</option>)}
               </select>
+              {room.maxPlayers >= 3 && <p className="-mt-3 mb-4 text-xs leading-relaxed text-white/45">In 3- and 4-player rooms, the host can add bots to open seats. Bots are ready automatically and can be removed before the match starts.</p>}
               <div className="rounded-2xl border border-white/10 bg-black/25 p-4">
                 <p className="font-bold text-white/90">Classic Crazy Power Rush</p>
                 <p className="mt-1 text-xs leading-relaxed text-white/50">Seven cards each · match colour, number, or symbol · first player to empty their hand wins.</p>
