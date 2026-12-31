@@ -12,6 +12,8 @@ export interface LobbyPlayer {
   ready: boolean;
   connected: boolean;
   isHost: boolean;
+  isBot: boolean;
+  botControlled: boolean;
 }
 
 export interface PublicRoom {
@@ -28,6 +30,9 @@ export interface MultiplayerPlayer {
   handCount: number;
   isHost: boolean;
   isDealer: boolean;
+  isBot: boolean;
+  botControlled: boolean;
+  connected: boolean;
 }
 
 export type MultiplayerNotice =
@@ -78,6 +83,8 @@ export type RoomAction =
   | { type: "ready"; ready: boolean }
   | { type: "set-max-players"; maxPlayers: number }
   | { type: "start" }
+  | { type: "add-bot" }
+  | { type: "remove-bot"; playerId: string }
   | { type: "leave" }
   | { type: "draw" }
   | { type: "pass" }

@@ -1,5 +1,6 @@
 import {
   COLORS,
+  aiStep,
   canPlay,
   canUsePowerCard,
   chooseGameColor,
@@ -28,6 +29,8 @@ interface Player {
   name: string;
   ready: boolean;
   connected: boolean;
+  isBot: boolean;
+  botControl: boolean;
 }
 
 interface Room {
@@ -195,6 +198,7 @@ export class RoomDurableObject {
       const player = room.players.find((item) => item.id === identity.playerId);
       if (player) {
         player.connected = false;
+        if (room.status === "playing" && !player.isBot) player.botControl = true;
         await this.saveAndBroadcast(room);
       }
     }
@@ -216,6 +220,8 @@ export class RoomDurableObject {
       name: cleanName(body.name),
       ready: true,
       connected: false,
+      isBot: false,
+      botControl: false,
     };
     const room: Room = { code, hostId: host.id, maxPlayers, status: "lobby", players: [host] };
     await this.state.storage.put(roomKey, room);
@@ -235,6 +241,8 @@ export class RoomDurableObject {
       name: cleanName(body.name),
       ready: false,
       connected: false,
+      isBot: false,
+      botControl: false,
     };
     room.players.push(player);
     await this.saveAndBroadcast(room);
@@ -247,7 +255,7 @@ export class RoomDurableObject {
     const token = url.searchParams.get("token") ?? "";
     const room = await this.getRoom();
     const player = room?.players.find((item) => item.id === playerId && item.token === token);
-    if (!room || !player) return json({ error: "Room session is invalid. Rejoin the room." }, 401);
+    if (!room || !player || player.isBot) return json({ error: "Room session is invalid. Rejoin the room." }, 401);
     if (typeof WebSocketPair === "undefined") return json({ error: "WebSockets are unavailable." }, 501);
 
     const pair = new WebSocketPair();
@@ -255,6 +263,7 @@ export class RoomDurableObject {
     server.serializeAttachment({ playerId } satisfies SocketIdentity);
     this.state.acceptWebSocket(server);
     player.connected = true;
+    if (!player.isBot) player.botControl = false;
     await this.saveAndBroadcast(room);
     server.send(JSON.stringify(this.snapshot(room, player.id)));
     return new Response(null, { status: 101, webSocket: client });
@@ -265,6 +274,8 @@ export class RoomDurableObject {
     if (!room) return this.sendError(socket, "This room no longer exists.");
     const actor = room.players.find((player) => player.id === playerId);
     if (!actor) return this.sendError(socket, "You are no longer in this room.");
+    if (actor.isBot) return this.sendError(socket, "Bots are controlled by the game.");
+    if (actor.botControl && !actor.connected) return this.sendError(socket, "A bot is controlling your seat while you are disconnected.");
 
     if (action.type === "ready") {
       if (room.status !== "lobby") return this.sendError(socket, "The match has already started.");
@@ -284,6 +295,37 @@ export class RoomDurableObject {
       return;
     }
 
+    if (action.type === "add-bot") {
+      if (playerId !== room.hostId) return this.sendError(socket, "Only the host can add bots.");
+      if (room.status !== "lobby") return this.sendError(socket, "Bots can only be added before the match starts.");
+      if (room.maxPlayers < 3) return this.sendError(socket, "Bots are available in 3-player and 4-player rooms.");
+      if (room.players.length >= room.maxPlayers) return this.sendError(socket, "This room has no open seats for another bot.");
+      const playerNames = new Set(room.players.map((player) => player.name.toLowerCase()));
+      let botNumber = 1;
+      while (playerNames.has(`bot ${botNumber}`)) botNumber++;
+      room.players.push({
+        id: `bot-${crypto.randomUUID()}`,
+        token: "",
+        name: `Bot ${botNumber}`,
+        ready: true,
+        connected: false,
+        isBot: true,
+        botControl: true,
+      });
+      await this.saveAndBroadcast(room);
+      return;
+    }
+
+    if (action.type === "remove-bot") {
+      if (playerId !== room.hostId) return this.sendError(socket, "Only the host can remove bots.");
+      if (room.status !== "lobby") return this.sendError(socket, "Bots cannot be removed after the match starts.");
+      const botIndex = room.players.findIndex((player) => player.id === action.playerId && player.isBot);
+      if (botIndex < 0) return this.sendError(socket, "That bot is no longer in this room.");
+      room.players.splice(botIndex, 1);
+      await this.saveAndBroadcast(room);
+      return;
+    }
+
     if (action.type === "start") {
       if (playerId !== room.hostId) return this.sendError(socket, "Only the host can start the game.");
       if (room.status !== "lobby") return this.sendError(socket, "The match has already started.");
@@ -298,14 +340,15 @@ export class RoomDurableObject {
     if (action.type === "leave") {
       if (room.status === "playing") return this.sendError(socket, "A player cannot leave after the game starts yet.");
       room.players = room.players.filter((player) => player.id !== playerId);
-      if (!room.players.length) {
+      if (!room.players.some((player) => !player.isBot)) {
         await this.state.storage.delete(roomKey);
         for (const client of this.state.getWebSockets()) client.close(1000, "Room closed");
         return;
       }
       if (room.hostId === playerId) {
-        room.hostId = room.players[0].id;
-        room.players[0].ready = true;
+        const nextHost = room.players.find((player) => !player.isBot)!;
+        room.hostId = nextHost.id;
+        nextHost.ready = true;
       }
       await this.saveAndBroadcast(room);
       socket.close(1000, "Left room");
@@ -372,8 +415,28 @@ export class RoomDurableObject {
   }
 
   private async saveAndBroadcast(room: Room): Promise<void> {
+    if (room.status === "playing") {
+      for (const player of room.players) {
+        if (!player.isBot && !player.connected) player.botControl = true;
+      }
+    }
     await this.state.storage.put(roomKey, room);
     this.broadcast(room);
+    await this.scheduleNextAlarm(room);
+  }
+
+  private async scheduleNextAlarm(room: Room): Promise<void> {
+    const currentGame = room.status === "playing" ? room.game : undefined;
+    const currentSeat = currentGame?.cur;
+    const currentPlayer = currentSeat == null ? undefined : room.players[currentSeat];
+    if (currentGame && currentPlayer && (currentPlayer.isBot || currentPlayer.botControl)) {
+      const now = Date.now();
+      const peek = currentGame.peek;
+      const peekUntil = peek && peek.owner === currentSeat ? peek.until : 0;
+      await this.state.storage.setAlarm(Math.max(now + 850, peekUntil + 50));
+      return;
+    }
+    await this.state.storage.setAlarm(Date.now() + 24 * 60 * 60 * 1000);
   }
 
   private broadcast(room: Room): void {
@@ -402,6 +465,8 @@ export class RoomDurableObject {
         ready: player.ready,
         connected: player.connected,
         isHost: player.id === room.hostId,
+        isBot: Boolean(player.isBot),
+        botControlled: Boolean(player.botControl),
       })),
     };
     const result: Record<string, unknown> = { type: "snapshot", room: publicRoom, viewerId };
@@ -415,6 +480,9 @@ export class RoomDurableObject {
       handCount: game.hands[index]?.length ?? 0,
       isHost: player.id === room.hostId,
       isDealer: index === game.dealer,
+      isBot: Boolean(player.isBot),
+      botControlled: Boolean(player.botControl),
+      connected: player.connected,
     }));
     const forcedDraw = game.events.find((event) => event.t === "draw" && event.forced);
     const handSwap = game.events.find((event) => event.t === "hands-swapped");
@@ -480,6 +548,35 @@ export class RoomDurableObject {
   async alarm(): Promise<void> {
     const room = await this.getRoom();
     if (!room) return;
+    if (room.status === "playing" && room.game) {
+      for (const player of room.players) {
+        if (!player.isBot && !player.connected) player.botControl = true;
+      }
+      const seat = room.game.cur;
+      const currentPlayer = room.players[seat];
+      if (currentPlayer && (currentPlayer.isBot || currentPlayer.botControl)) {
+        const now = Date.now();
+        if (room.game.peek && room.game.peek.owner === seat && room.game.peek.until > now) {
+          await this.state.storage.setAlarm(room.game.peek.until + 50);
+          return;
+        }
+        const nextGame = aiStep(room.game);
+        if (nextGame === room.game) {
+          await this.state.storage.setAlarm(now + 1000);
+          return;
+        }
+        room.game = nextGame;
+        if (room.game.winner != null) room.status = "finished";
+        await this.state.storage.put(roomKey, room);
+        this.broadcast(room);
+        await this.scheduleNextAlarm(room);
+        return;
+      }
+      if (room.players.some((player) => player.connected)) {
+        await this.state.storage.setAlarm(Date.now() + 24 * 60 * 60 * 1000);
+        return;
+      }
+    }
     if (room.status === "lobby" && room.players.some((player) => player.connected)) {
       await this.state.storage.setAlarm(Date.now() + 24 * 60 * 60 * 1000);
       return;
